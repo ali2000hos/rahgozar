@@ -113,6 +113,38 @@ gen acl_other rev > /tmp/other.json
 lua /tmp/check.lua "outside the main instance" blocked < /tmp/other.json
 grep -q '"mark": *255' /tmp/portal.json
 
+# tunnel status, with a real portal, bridge and stranger on this system's netstat
+status() {
+	lua -e 'for _, t in ipairs(require("luci.passwall2.api").reverse_status()) do io.write(t.port, "=", tostring(t.connected), " ") end'
+}
+expect() { # wanted label
+	i=0
+	until [ "$(status)" = "$1" ] || [ $i -ge 30 ]; do sleep 1; i=$((i + 1)); done
+	[ "$(status)" = "$1" ] || { echo "FAIL: $2: got '$(status)'"; netstat -tn; exit 1; }
+	echo "ok: status $2"
+}
+cat > /tmp/bridge.json <<JSON
+{"log":{"loglevel":"warning"},"outbounds":[{"tag":"block","protocol":"blackhole"},
+{"tag":"to-router","protocol":"vless","settings":{"address":"127.0.0.1","port":8443,"id":"$uuid","encryption":"none",
+"flow":"xtls-rprx-vision","reverse":{"tag":"from-router"}},"streamSettings":{"network":"raw","security":"reality",
+"realitySettings":{"serverName":"www.microsoft.com","fingerprint":"chrome","password":"$public","shortId":"ab12"}}}]}
+JSON
+xray run -c /tmp/portal.json >/tmp/portal.log 2>&1 &
+portal_pid=$!
+sleep 2
+expect "8443=false " "without a bridge"
+sleep 60 | nc 127.0.0.1 8443 >/dev/null 2>&1 &
+stranger_pid=$!
+sleep 3
+[ "$(netstat -tn | grep -c '8443 .*ESTABLISHED')" -ge 1 ] || { echo "FAIL: stranger not connected"; exit 1; }
+expect "8443=false " "with only a stranger"
+xray run -format json -c /tmp/bridge.json >/tmp/bridge.log 2>&1 &
+bridge_pid=$!
+expect "8443=true " "with the bridge and a stranger"
+kill $bridge_pid
+expect "8443=false " "after the bridge stopped"
+kill $portal_pid $stranger_pid 2>/dev/null || true
+
 # firewall: the two functions exactly as app.sh defines them
 TMP_PATH=/tmp/etc/passwall2
 eval "$(sed -n '/^open_reverse_ports()/,/^}/p;/^close_reverse_ports()/,/^}/p' /usr/share/passwall2/app.sh)"

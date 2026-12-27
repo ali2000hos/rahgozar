@@ -2481,3 +2481,25 @@ end
 function set_socks_port_to_cache(node_id, v)
 	set_cache_var("node_%s_socks_port" % { node_id }, v)
 end
+
+-- State of every reverse portal the running config opened (markers written by gen_reverse).
+-- A bridge is one established connection on the portal port. REALITY also accepts strangers and
+-- relays each of them to port+1 for as long as they stay, so those are subtracted.
+function reverse_status()
+	local list, netstat = {}, nil
+	for name in (fs.dir(TMP_PATH .. "/reverse_port") or function() end) do
+		local port = tonumber(name)
+		if port then
+			netstat = netstat or sys.exec("netstat -tn 2>/dev/null")
+			local accepted, relayed = 0, 0
+			for addr, state in netstat:gmatch("tcp%S*%s+%d+%s+%d+%s+(%S+)%s+%S+%s+(%u[%u%d_]*)") do
+				if state == "ESTABLISHED" then
+					if addr:match(":(%d+)$") == name then accepted = accepted + 1 end
+					if addr:match("127%.0%.0%.1:(%d+)$") == tostring(port + 1) then relayed = relayed + 1 end
+				end
+			end
+			list[#list + 1] = { port = port, connected = accepted > relayed }
+		end
+	end
+	return list
+end

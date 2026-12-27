@@ -174,6 +174,11 @@ https://github.com/pure-css/pure/blob/master/LICENSE.md
 								text += '<span class="green"><%:RUNNING%></span>';
 							else
 								text += '<span class="red"><%:NOT RUNNING%></span>';
+							// an empty list arrives as {} and has no length
+							for (var i = 0; i < (data.reverse && data.reverse.length || 0); i++) {
+								var tunnel = data.reverse[i];
+								text += '<br /><span class="' + (tunnel.connected ? 'green"><%:Tunnel Connected%>' : 'red"><%:Tunnel Disconnected%>') + '</span>' + (data.reverse.length > 1 ? ' <bdi>:' + tunnel.port + '</bdi>' : '');
+							}
 							status_node.innerHTML = text;
 						}
 					}

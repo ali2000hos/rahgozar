@@ -283,6 +283,7 @@ end
 function index_status()
 	local e = {}
 	e["global_status"] = luci.sys.call("/bin/busybox top -bn1 | grep -v 'grep' | grep '%s/bin/' | grep '/acl_default\\.json' >/dev/null" % api.TMP_PATH) == 0
+	e["reverse"] = api.reverse_status()
 	http_write_json(e)
 end
 
