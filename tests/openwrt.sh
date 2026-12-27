@@ -1,0 +1,50 @@
+#!/bin/sh
+# Runs the real PassWall2 code inside an OpenWrt root filesystem: full gen_config, the tunnel
+# with that output, and the firewall functions from app.sh. Run from the repo root.
+#   sh tests/openwrt.sh          run all checks and clean up
+#   sh tests/openwrt.sh --ui     same, then leave LuCI on http://127.0.0.1:18081 (root / rahgozar-test)
+set -eu
+platform=linux/aarch64_generic
+base=openwrt/rootfs:armsr-armv8-24.10.4
+image=rahgozar-owrt:test
+xray=ghcr.io/xtls/xray-core:26.12.22
+[ "$(uname -m)" = arm64 ] || { platform=linux/amd64; base=openwrt/rootfs:x86-64-24.10.4; }
+n=rahgozar-owrt
+
+if ! docker image inspect "$image" >/dev/null 2>&1; then
+	docker rm -f "$n-build" >/dev/null 2>&1 || true
+	docker run --platform "$platform" --name "$n-build" "$base" /bin/sh -c 'mkdir -p /var/lock && opkg update >/dev/null &&
+		opkg install luci luci-compat luci-lua-runtime lua luci-lib-jsonc libuci-lua luci-lib-nixio curl coreutils-nohup ucode-mod-fs' >/dev/null
+	docker commit "$n-build" "$image" >/dev/null
+	docker rm "$n-build" >/dev/null
+fi
+
+tmp=$(mktemp -d)
+docker rm -f "$n" >/dev/null 2>&1 || true
+cleanup() { [ -n "${keep:-}" ] || docker rm -f "$n" >/dev/null 2>&1 || true; rm -rf "$tmp"; }
+trap cleanup EXIT
+
+docker run -d --platform "$platform" --name "$n" --cap-add NET_ADMIN -p 127.0.0.1:18081:80 "$image" /bin/sh -c 'sleep 3600' >/dev/null
+
+# install the app the way the package Makefile lays it out
+app=luci-app-passwall2
+docker cp "$app/luasrc/." "$n:/usr/lib/lua/luci/"
+docker cp "$app/root/." "$n:/"
+docker cp "$app/htdocs/." "$n:/www/"
+docker create --name "$n-xray" "$xray" >/dev/null
+docker cp "$n-xray:/usr/local/bin/xray" "$tmp/xray"
+docker rm "$n-xray" >/dev/null
+docker cp "$tmp/xray" "$n:/usr/bin/xray"
+docker cp tests/openwrt-inside.sh "$n:/root/inside.sh"
+docker exec "$n" /bin/sh /root/inside.sh
+
+# the same tunnel test, with the portal config PassWall2 itself generated
+docker cp "$n:/tmp/portal.json" "$tmp/portal.json"
+docker cp "$n:/tmp/portal.env" "$tmp/portal.env"
+PORTAL_DIR="$tmp" PROBE_IMAGE="$image" PROBE_PLATFORM="$platform" sh tests/e2e.sh
+
+if [ "${1:-}" = --ui ]; then
+	keep=1
+	docker exec "$n" /bin/sh /root/inside.sh ui
+	echo "LuCI: http://127.0.0.1:18081/cgi-bin/luci/admin/services/passwall2  (stop with: docker rm -f $n)"
+fi

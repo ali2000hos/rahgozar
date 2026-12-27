@@ -1,5 +1,6 @@
 #!/bin/sh
-# Real tunnel test: the portal config comes from gen_reverse() in util_xray.lua, the bridge
+# Real tunnel test: the portal config comes from gen_reverse() in util_xray.lua (or, when
+# tests/openwrt.sh passes PORTAL_DIR, from the full gen_config run on OpenWrt), the bridge
 # config from docs/reverse-server.md, both run on the official Xray image. A request entering
 # the portal must reach the internet through the bridge. Run from the repo root.
 set -eu
@@ -8,7 +9,7 @@ src=luci-app-passwall2/luasrc/passwall2/util_xray.lua
 tmp=$(mktemp -d)
 n=rahgozar-e2e-$$
 cleanup() {
-	docker rm -f "$n-lua" "$n-portal" "$n-bridge" >/dev/null 2>&1 || true
+	docker rm -f "$n-lua" "$n-portal" "$n-bridge" "$n-curl" >/dev/null 2>&1 || true
 	docker network rm "$n" >/dev/null 2>&1 || true
 	rm -rf "$tmp"
 }
@@ -17,6 +18,12 @@ docker network create "$n" >/dev/null
 docker run -d --name "$n-lua" --network "$n" redis:alpine >/dev/null
 until docker exec "$n-lua" redis-cli ping >/dev/null 2>&1; do sleep 0.2; done
 
+if [ -n "${PORTAL_DIR:-}" ]; then
+	. "$PORTAL_DIR/portal.env"
+	uuid=$UUID public=$PUBLIC
+	cp "$PORTAL_DIR/portal.json" "$tmp/portal.json"
+	socks=1070
+else
 keys=$(docker run --rm "$xray" x25519)
 private=$(echo "$keys" | awk -F': *' '/^Private/{print $2}')
 public=$(echo "$keys" | awk -F': *' '/Public/{print $2}')
@@ -48,6 +55,9 @@ LUA
 } > "$tmp/gen.lua"
 docker exec -i "$n-lua" sh -c 'cat >/tmp/g.lua; redis-cli --raw --eval /tmp/g.lua' < "$tmp/gen.lua" > "$tmp/portal.json"
 
+socks=
+fi
+
 python3 -I - docs/reverse-server.md "$n-portal" "$uuid" "$public" > "$tmp/bridge.json" <<'PY'
 import json, re, sys
 doc, host, uuid, public = sys.argv[1:]
@@ -66,10 +76,16 @@ for side in portal bridge; do
 	docker run --rm -v "$tmp:/cfg:ro" "$xray" run -test -c "/cfg/$side.json" | tail -1
 done
 
-probe() { docker exec "$n-lua" wget -qO- -T 8 --header 'Host: example.com' "http://$n-portal:18080/" 2>/dev/null; }
+# generated configs are entered through their SOCKS inbound, the hand-built one through a tunnel inbound
+if [ -n "$socks" ]; then
+	docker run -d --platform "$PROBE_PLATFORM" --name "$n-curl" --network "$n" "$PROBE_IMAGE" sleep 3600 >/dev/null
+	probe() { docker exec "$n-curl" curl -s -m 8 --socks5-hostname "$n-portal:$socks" http://example.com/; }
+else
+	probe() { docker exec "$n-lua" wget -qO- -T 8 --header 'Host: example.com' "http://$n-portal:18080/" 2>/dev/null; }
+fi
 
 docker run -d --name "$n-portal" --network "$n" --cap-add NET_ADMIN -v "$tmp:/cfg:ro" "$xray" run -c /cfg/portal.json >/dev/null
-until docker exec "$n-lua" nc -z "$n-portal" 18080; do sleep 0.2; done
+until docker exec "$n-lua" nc -z "$n-portal" "${socks:-18080}"; do sleep 0.2; done
 if probe >/dev/null; then echo "FAIL: reachable without a bridge"; exit 1; fi
 echo "ok: blocked without a bridge"
 
