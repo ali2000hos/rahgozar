@@ -44,6 +44,7 @@ o:value("masque", "MASQUE")
 o:value("_balancing", translate("Balancing"))
 o:value("_shunt", translate("Shunt"))
 o:value("_iface", translate("Custom Interface"))
+o:value("_reverse", translate("Reverse Proxy"))
 o:value("_custom", "Xray JSON")
 
 local protocol_val = m:get(s.section, "protocol")
@@ -68,8 +69,9 @@ end
 local load_balancing_options = protocol_val == "_balancing"
 local load_shunt_options = protocol_val == "_shunt"
 local load_iface_options = protocol_val == "_iface"
+local load_reverse_options = protocol_val == "_reverse"
 local load_normal_options = true
-if load_balancing_options or load_shunt_options or load_iface_options then
+if load_balancing_options or load_shunt_options or load_iface_options or load_reverse_options then
 	load_normal_options = nil
 end
 
@@ -257,6 +259,44 @@ if load_iface_options then -- [[ Custom Interface Start ]]
 		o:value(d.name, d.label)
 	end
 end -- [[ Custom Interface End ]]
+
+
+if load_reverse_options then -- [[ Reverse portal Start ]]
+	-- The remote server connects to this router (VLESS + RAW + REALITY + Vision).
+	o = s:option(Value, "reverse_port", translate("Listen Port"), translate("Opened on WAN. The next port is used internally."))
+	o.datatype = "range(1,65534)"
+	o.default = "8443"
+	o.rmempty = false
+	o:depends({ protocol = "_reverse" })
+
+	o = s:option(Value, "reverse_uuid", translate("UUID"))
+	o.datatype = "uuid"
+	o.default = api.gen_uuid()
+	o.rmempty = false
+	o:depends({ protocol = "_reverse" })
+
+	o = s:option(Value, "reverse_private_key", translate("Private Key"), translate("Run 'xray x25519' on the router. The remote server needs the public key."))
+	o.password = true
+	o.rmempty = false
+	o:depends({ protocol = "_reverse" })
+
+	o = s:option(Value, "reverse_short_id", translate("Short Id"), translate("Hex, up to 16 characters, even length."))
+	o.rmempty = false
+	o:depends({ protocol = "_reverse" })
+	o.validate = function(self, value)
+		if value:match("^%x+$") and #value <= 16 and #value % 2 == 0 then return value end
+		return nil, translate("Hex, up to 16 characters, even length.")
+	end
+
+	o = s:option(Value, "reverse_dest", translate("Dest"), translate("A TLS 1.3 site reachable from the router, as host:port. The host is also the serverName."))
+	o.placeholder = "example.com:443"
+	o.rmempty = false
+	o:depends({ protocol = "_reverse" })
+	o.validate = function(self, value)
+		if value:match("^[%w%.%-]+:%d+$") then return value end
+		return nil, translate("Format must be:") .. " host:port"
+	end
+end -- [[ Reverse portal End ]]
 
 
 -- [[ Normal single node Start ]]
@@ -905,7 +945,7 @@ end
 end
 -- [[ Normal single node End ]]
 
-if not load_shunt_options then
+if not (load_shunt_options or load_reverse_options) then
 	o = s:option(ListValue, "chain_proxy", translate("Chain Proxy"))
 	o:value("", translate("Close(Not use)"))
 	if not (load_iface_options or load_balancing_options) then
@@ -933,7 +973,7 @@ if not load_shunt_options then
 	o2.group = {}
 
 	for k1, v1 in pairs(node_list) do
-		if k1 ~= "shunt_list" and k1 ~= "iface_list" then
+		if k1 ~= "shunt_list" and k1 ~= "iface_list" and k1 ~= "reverse_list" then
 			for i, v in ipairs(v1) do
 				if v.id ~= s.section then
 					o1:value(v.id, v.remark)

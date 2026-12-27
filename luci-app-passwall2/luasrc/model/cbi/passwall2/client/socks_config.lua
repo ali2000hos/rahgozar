@@ -16,7 +16,7 @@ local has_xray = api.finded_com("xray")
 
 local nodes_table = {}
 for k, e in ipairs(api.get_valid_nodes()) do
-	nodes_table[#nodes_table + 1] = e
+	if e.protocol ~= "_reverse" then nodes_table[#nodes_table + 1] = e end
 end
 
 s = m:section(NamedSection, arg[1], translate("Socks Config"), translate("Socks Config"))

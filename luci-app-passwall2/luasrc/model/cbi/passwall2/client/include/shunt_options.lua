@@ -247,13 +247,16 @@ proxy_tag_node.remove = function(self, section)
 end
 
 for k1, v1 in pairs(node_list) do
-	if k1 ~= "shunt_list" then
+	-- Reverse portals are Xray only, and cannot act as a preproxy.
+	if k1 ~= "shunt_list" and not (k1 == "reverse_list" and current_node.type ~= "Xray") then
 		for i, v in ipairs(v1) do
 			_node:value(v.id, v.remark)
 			_node.group[#_node.group+1] = (v.group and v.group ~= "") and v.group or translate("default")
 
-			proxy_tag_node:value(v.id, v.remark)
-			proxy_tag_node.group[#proxy_tag_node.group+1] = (v.group and v.group ~= "") and v.group or translate("default")
+			if k1 ~= "reverse_list" then
+				proxy_tag_node:value(v.id, v.remark)
+				proxy_tag_node.group[#proxy_tag_node.group+1] = (v.group and v.group ~= "") and v.group or translate("default")
+			end
 		end
 	end
 end

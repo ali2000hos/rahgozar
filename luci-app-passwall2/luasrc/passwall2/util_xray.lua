@@ -1420,9 +1420,62 @@ function gen_config(var)
 		return default_outTag, last_insert_outbound
 	end
 
+	-- VLESS Reverse Proxy portal: the remote server (bridge) dials in, and routing to the
+	-- returned tag sends traffic back through that connection. There is no outbound for it.
+	local reverse_tags, reverse_rules = {}, {}
+	local function gen_reverse(node)
+		local id = node[".name"]
+		if reverse_tags[id] then return reverse_tags[id] end
+		local port = tonumber(node.reverse_port)
+		local host, host_port = (node.reverse_dest or ""):match("^([%w%.%-]+):(%d+)$")
+		-- Fail closed: a portal that cannot be built must never fall through to a direct connection.
+		if flag ~= "acl_default" or not port or port < 1 or port > 65534 or not host
+			or (node.reverse_uuid or "") == "" or (node.reverse_private_key or "") == ""
+			or (node.reverse_short_id or "") == "" then
+			api.log(1, string.format("Reverse node [%s] is incomplete or not used as the main node, traffic is blocked.", node.remarks or id))
+			return "blackhole"
+		end
+		local tag, dest_tag = "reverse-" .. id, "reverse-dest-" .. id
+		-- shortcut: REALITY dest relay uses port+1, make it configurable if that port is ever taken.
+		-- The relay keeps the router's own connection to dest out of the transparent proxy.
+		table.insert(inbounds, {
+			tag = dest_tag,
+			listen = "127.0.0.1",
+			port = port + 1,
+			protocol = "tunnel",
+			settings = { allowedNetwork = "tcp", rewriteAddress = host, rewritePort = tonumber(host_port) }
+		})
+		table.insert(inbounds, {
+			tag = "reverse-in-" .. id,
+			port = port,
+			protocol = "vless",
+			settings = {
+				decryption = "none",
+				clients = { { id = node.reverse_uuid, flow = "xtls-rprx-vision", reverse = { tag = tag } } }
+			},
+			streamSettings = {
+				network = "raw",
+				security = "reality",
+				realitySettings = {
+					target = "127.0.0.1:" .. (port + 1),
+					serverNames = { host },
+					privateKey = node.reverse_private_key,
+					shortIds = { node.reverse_short_id }
+				},
+				-- accepted sockets inherit the mark, so replies are not captured again
+				sockopt = { mark = 255 }
+			}
+		})
+		table.insert(reverse_rules, { inboundTag = { dest_tag }, outboundTag = "direct" })
+		sys.call(string.format("mkdir -p %s && touch %s/%d", api.TMP_PATH .. "/reverse_port", api.TMP_PATH .. "/reverse_port", port))
+		reverse_tags[id] = tag
+		return tag
+	end
+
 	function gen_outbound_get_tag(flag, node_id, tag, proxy_table)
 		if not node_id or node_id == "" or node_id == "nil" then return nil end
 		local node = get_node_by_id(node_id)
+		if node and node.protocol == "_reverse" then return gen_reverse(node) end
 		if not tag then tag = node[".name"] end
 		if node then
 			if proxy_table.chain_proxy == "1" or proxy_table.chain_proxy == "2" then
@@ -2182,6 +2235,10 @@ function gen_config(var)
 				min = xray_min_version
 			}
 		}
+
+		for _, rule in ipairs(reverse_rules) do
+			table.insert(routing.rules, 1, rule)
+		end
 
 		local direct_outbound = {
 			protocol = "freedom",

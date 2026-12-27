@@ -16,7 +16,7 @@ end
 
 local nodes_table = {}
 for k, e in ipairs(api.get_valid_nodes()) do
-	nodes_table[#nodes_table + 1] = e
+	if e.protocol ~= "_reverse" then nodes_table[#nodes_table + 1] = e end
 end
 
 local doh_validate = function(self, value, t)

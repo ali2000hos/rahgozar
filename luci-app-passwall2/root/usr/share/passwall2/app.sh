@@ -911,6 +911,32 @@ acl_node() {
 	done
 }
 
+open_reverse_ports() {
+	local file port
+	for file in "$TMP_PATH"/reverse_port/*; do
+		[ -f "$file" ] || continue
+		port=${file##*/}
+		uci -q batch <<-EOF
+			set firewall.rahgozar_reverse_${port}=rule
+			set firewall.rahgozar_reverse_${port}.name='rahgozar_reverse_${port}'
+			set firewall.rahgozar_reverse_${port}.src='wan'
+			set firewall.rahgozar_reverse_${port}.proto='tcp'
+			set firewall.rahgozar_reverse_${port}.dest_port='${port}'
+			set firewall.rahgozar_reverse_${port}.target='ACCEPT'
+		EOF
+	done
+	[ -n "$port" ] && uci -q commit firewall && /etc/init.d/firewall reload >/dev/null 2>&1
+}
+
+close_reverse_ports() {
+	local section found
+	for section in $(uci -q show firewall | sed -n 's/^firewall\.\(rahgozar_reverse_[0-9]*\)=rule$/\1/p'); do
+		uci -q delete firewall.${section}
+		found=1
+	done
+	[ -n "$found" ] && uci -q commit firewall && /etc/init.d/firewall reload >/dev/null 2>&1
+}
+
 start() {
 	busybox pgrep -f ${TMP_PATH}/bin > /dev/null 2>&1 && {
 		logger -t PW2-RESTART "Upgrade or overload residue is detected, and the subprocess is being called to perform complete cleaning..."
@@ -956,6 +982,7 @@ start() {
 		}
 	fi
 	run_process_queue
+	open_reverse_ports
 	start_crontab "$1"
 	log_i18n 0 "Running complete!"
 	echolog "\n"
@@ -978,6 +1005,7 @@ start() {
 stop() {
 	clean_log
 	eval_cache_var
+	close_reverse_ports
 	[ -n "$USE_TABLES" ] && source $APP_PATH/${USE_TABLES}.sh stop
 	delete_ip2route
 	# Kill the SS plugin process

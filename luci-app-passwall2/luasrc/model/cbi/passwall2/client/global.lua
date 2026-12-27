@@ -18,6 +18,7 @@ local balancing_list = {}
 local urltest_list = {}
 local shunt_list = {}
 local iface_list = {}
+local reverse_list = {}
 for k, v in pairs(nodes_table) do
 	if v.node_type == "normal" then
 		normal_list[#normal_list + 1] = v
@@ -33,6 +34,9 @@ for k, v in pairs(nodes_table) do
 	end
 	if v.protocol and v.protocol == "_iface" then
 		iface_list[#iface_list + 1] = v
+	end
+	if v.protocol and v.protocol == "_reverse" then
+		reverse_list[#reverse_list + 1] = v
 	end
 end
 
@@ -104,7 +108,7 @@ o.cbid = function(self, section) return "node_save_before" end
 
 -- Shunt Start
 if (has_singbox or has_xray) and #nodes_table > 0 then
-	if #normal_list > 0 or #iface_list > 0 then
+	if #normal_list > 0 or #iface_list > 0 or #reverse_list > 0 then
 		if current_node.protocol == "_shunt" then
 			local shunt_lua = loadfile("/usr/lib/lua/luci/model/cbi/passwall2/client/include/shunt_options.lua")
 			setfenv(shunt_lua, getfenv(1))(m, s, {
@@ -405,7 +409,7 @@ end
 local o_node = s.fields["node"]
 local o_socks = s2.fields["node"]
 for k, v in pairs(nodes_table) do
-	if #normal_list == 0 and #iface_list == 0 then
+	if #normal_list == 0 and #iface_list == 0 and #reverse_list == 0 then
 		break
 	end
 	if v.type == "sing-box" then

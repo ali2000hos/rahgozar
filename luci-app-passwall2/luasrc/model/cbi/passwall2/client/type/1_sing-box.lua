@@ -1021,7 +1021,7 @@ if not load_shunt_options then
 	o2.group = {}
 
 	for k1, v1 in pairs(node_list) do
-		if k1 ~= "shunt_list" and k1 ~= "iface_list" then
+		if k1 ~= "shunt_list" and k1 ~= "iface_list" and k1 ~= "reverse_list" then
 			for i, v in ipairs(v1) do
 				if v.id ~= s.section then
 					o1:value(v.id, v.remark)
