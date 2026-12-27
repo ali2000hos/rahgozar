@@ -885,7 +885,7 @@ function geo_view()
 		else
 			geo_type, file_path = "geosite", geosite_path
 		end
-		cmd = string.format("%q -type %q -action lookup -input %q -value %q -lowmem=true", bin, geo_type, file_path, value)
+		cmd = string.format("%s -type %s -action lookup -input %s -value %s -lowmem=true", util.shellquote(bin), geo_type, util.shellquote(file_path), util.shellquote(value))
 		geo_string = luci.sys.exec(cmd):lower()
 		if geo_string ~= "" then
 			local lines, rules, seen = {}, {}, {}
@@ -919,7 +919,7 @@ function geo_view()
 		if prefix and list and list ~= "" then
 			geo_type = prefix:sub(1, -2)
 			file_path = (geo_type == "geoip") and geoip_path or geosite_path
-			cmd = string.format("%q -type %q -action extract -input %q -list %q -lowmem=true", bin, geo_type, file_path, list)
+			cmd = string.format("%s -type %s -action extract -input %s -list %s -lowmem=true", util.shellquote(bin), geo_type, util.shellquote(file_path), util.shellquote(list))
 			geo_string = luci.sys.exec(cmd)
 		end
 	end
