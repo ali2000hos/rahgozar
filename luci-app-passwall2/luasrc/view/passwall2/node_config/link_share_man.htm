@@ -2202,8 +2202,37 @@ local current_node = map:get(section)
 		<% end -%>
 		<% if current_node.protocol ~= "_reverse" then -%>
 		<input id="exportConfigFileBtn" type="button" class="btn cbi-button cbi-button-apply" value='<%:Export Config File%>' onclick="return exportConfigFile(this, '<%=self.value%>')" />
+		<% else -%>
+		<input type="button" class="btn cbi-button cbi-button-apply" value='<%:Copy server config%>' onclick="return copyServerConfig('<%=self.value%>')" />
 		<% end -%>
 	</div>
+	<% if current_node.protocol == "_reverse" then -%>
+	<div id="server_config_box" style="display:none;padding:5px 0">
+		<div class="cbi-value-description"><%:Paste this into the Xray config of the remote server. Keep it secret: whoever has it can receive this router's traffic.%></div>
+		<div id="server_config_note" style="color:#fb6340"></div>
+		<textarea id="server_config" readonly rows="16" dir="ltr" style="width:100%;font-family:monospace"></textarea>
+	</div>
+	<script type="text/javascript">//<![CDATA[
+		function copyServerConfig(id) {
+			XHR.get('<%=api.url("reverse_server_config")%>', { id: id }, function (x, data) {
+				var note = document.getElementById("server_config_note");
+				var text = document.getElementById("server_config");
+				document.getElementById("server_config_box").style.display = "";
+				if (!(data && data.code == 1)) {
+					text.value = "";
+					note.textContent = '<%:Save the node first, then try again.%>';
+					return;
+				}
+				text.value = data.data.config;
+				text.select();
+				var copied = document.execCommand("copy");
+				note.textContent = (copied ? '<%:Copied.%> ' : '<%:Copy the text below.%> ') +
+					(data.data.address_found ? '' : '<%:No public WAN address found: replace ROUTER_IP yourself.%>');
+			});
+			return false;
+		}
+	//]]></script>
+	<% end -%>
 	<div id="qrcode_div" style="padding:5px 0;display:none">
 		<div id="qrcode" style="display:flex;justify-content:center;"></div>
 	</div>

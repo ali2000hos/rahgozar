@@ -2707,3 +2707,24 @@ msgstr "تونل وصل است"
 
 msgid "Tunnel Disconnected"
 msgstr "تونل قطع است"
+
+msgid "Generated automatically."
+msgstr "خودکار ساخته می‌شود."
+
+msgid "Copy server config"
+msgstr "کپی تنظیم سرور"
+
+msgid "Paste this into the Xray config of the remote server. Keep it secret: whoever has it can receive this router's traffic."
+msgstr "این را در تنظیم Xray سرور خارج بگذار. محرمانه است: هر کس آن را داشته باشد می‌تواند ترافیک این روتر را دریافت کند."
+
+msgid "Save the node first, then try again."
+msgstr "اول گره را ذخیره کن، بعد دوباره بزن."
+
+msgid "Copied."
+msgstr "کپی شد."
+
+msgid "Copy the text below."
+msgstr "متن زیر را کپی کن."
+
+msgid "No public WAN address found: replace ROUTER_IP yourself."
+msgstr "آدرس عمومی روی WAN پیدا نشد: ROUTER_IP را خودت جایگزین کن."

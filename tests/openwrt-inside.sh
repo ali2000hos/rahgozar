@@ -123,12 +123,12 @@ expect() { # wanted label
 	[ "$(status)" = "$1" ] || { echo "FAIL: $2: got '$(status)'"; netstat -tn; exit 1; }
 	echo "ok: status $2"
 }
-cat > /tmp/bridge.json <<JSON
-{"log":{"loglevel":"warning"},"outbounds":[{"tag":"block","protocol":"blackhole"},
-{"tag":"to-router","protocol":"vless","settings":{"address":"127.0.0.1","port":8443,"id":"$uuid","encryption":"none",
-"flow":"xtls-rprx-vision","reverse":{"tag":"from-router"}},"streamSettings":{"network":"raw","security":"reality",
-"realitySettings":{"serverName":"www.microsoft.com","fingerprint":"chrome","password":"$public","shortId":"ab12"}}}]}
-JSON
+# the bridge runs the very text the "Copy server config" button hands out
+lua -e 'io.write((require("luci.passwall2.api").reverse_server_config("rev")))' > /tmp/server.json
+grep -q "$public" /tmp/server.json || { echo "FAIL: server config lacks the public key"; exit 1; }
+! grep -qF "$private" /tmp/server.json || { echo "FAIL: server config leaks the private key"; exit 1; }
+grep -q '<ROUTER_IP>' /tmp/server.json || { echo "FAIL: a private address was filled in"; exit 1; }
+sed 's/<ROUTER_IP>/127.0.0.1/' /tmp/server.json > /tmp/bridge.json
 xray run -c /tmp/portal.json >/tmp/portal.log 2>&1 &
 portal_pid=$!
 sleep 2
@@ -141,6 +141,8 @@ expect "8443=false " "with only a stranger"
 xray run -format json -c /tmp/bridge.json >/tmp/bridge.log 2>&1 &
 bridge_pid=$!
 expect "8443=true " "with the bridge and a stranger"
+curl -s -m 10 --socks5-hostname 127.0.0.1:1070 http://example.com/ | grep -q 'Example Domain' && echo "ok: request forwarded by the copied config" ||
+	{ echo "FAIL: copied config does not forward"; exit 1; }
 kill $bridge_pid
 expect "8443=false " "after the bridge stopped"
 kill $portal_pid $stranger_pid 2>/dev/null || true

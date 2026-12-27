@@ -2503,3 +2503,52 @@ function reverse_status()
 	end
 	return list
 end
+
+-- X25519 key pair from the installed Xray; with a private key, derives its public half.
+function xray_x25519(private)
+	local bin = finded_com("xray")
+	if not bin then return end
+	local out = sys.exec(util.shellquote(bin) .. " x25519" .. (private and (" -i " .. util.shellquote(private)) or "") .. " 2>/dev/null")
+	return out:match("PrivateKey:%s*(%S+)"), out:match("PublicKey%)?:%s*(%S+)")
+end
+
+local function is_public_ipv4(ip)
+	local a, b = ip:match("^(%d+)%.(%d+)%.%d+%.%d+$")
+	a, b = tonumber(a), tonumber(b)
+	return a ~= nil and a ~= 0 and a ~= 10 and a ~= 127 and a < 224
+		and not (a == 100 and b >= 64 and b <= 127) and not (a == 169 and b == 254)
+		and not (a == 172 and b >= 16 and b <= 31) and not (a == 192 and b == 168)
+end
+
+-- Xray config for the remote server (bridge) of a saved reverse node, same as docs/reverse-server.md.
+-- Returns the JSON and whether the router address could be filled in.
+function reverse_server_config(id)
+	local node = uci:get_all(c_config, id or "")
+	if not node or node.protocol ~= "_reverse" then return end
+	local port, host = tonumber(node.reverse_port), (node.reverse_dest or ""):match("^([%w%.%-]+):%d+$")
+	local _, public = xray_x25519(node.reverse_private_key or "")
+	if not (port and host and public and node.reverse_uuid and node.reverse_short_id) then return end
+	local address = sys.exec(". /usr/share/passwall2/utils.sh; . /lib/functions/network.sh; get_wan_ips ip4 2>/dev/null"):match("%S+")
+	local found = address ~= nil and is_public_ipv4(address)
+	local config = {
+		outbounds = {
+			{
+				tag = "to-router", protocol = "vless",
+				settings = { address = found and address or "<ROUTER_IP>", port = port, id = node.reverse_uuid,
+					encryption = "none", flow = "xtls-rprx-vision", reverse = { tag = "from-router" } },
+				streamSettings = { network = "raw", security = "reality",
+					realitySettings = { serverName = host, password = public, shortId = node.reverse_short_id, fingerprint = "chrome" } }
+			},
+			{
+				tag = "exit", protocol = "freedom",
+				settings = { firewall = {
+					{ action = "block", ip = { "0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16",
+						"172.16.0.0/12", "192.168.0.0/16", "::1/128", "fc00::/7", "fe80::/10" } },
+					{ action = "allow", network = "tcp,udp" }
+				} }
+			}
+		},
+		routing = { rules = { { type = "field", inboundTag = { "from-router" }, outboundTag = "exit" } } }
+	}
+	return (jsonc.stringify(config, true):gsub("\\/", "/")), found
+end

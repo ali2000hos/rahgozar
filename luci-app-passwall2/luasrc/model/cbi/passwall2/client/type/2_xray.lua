@@ -275,12 +275,14 @@ if load_reverse_options then -- [[ Reverse portal Start ]]
 	o.rmempty = false
 	o:depends({ protocol = "_reverse" })
 
-	o = s:option(Value, "reverse_private_key", translate("Private Key"), translate("Run 'xray x25519' on the router. The remote server needs the public key."))
+	o = s:option(Value, "reverse_private_key", translate("Private Key"), translate("Generated automatically."))
+	o.default = api.xray_x25519()
 	o.password = true
 	o.rmempty = false
 	o:depends({ protocol = "_reverse" })
 
 	o = s:option(Value, "reverse_short_id", translate("Short Id"), translate("Hex, up to 16 characters, even length."))
+	o.default = api.gen_uuid():sub(-12)
 	o.rmempty = false
 	o:depends({ protocol = "_reverse" })
 	o.validate = function(self, value)

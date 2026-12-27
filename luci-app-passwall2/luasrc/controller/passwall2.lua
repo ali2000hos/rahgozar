@@ -61,6 +61,7 @@ function index()
 	--[[ API ]]
 	entry({"admin", "services", appname, "server_update_config"}, call("server_update_config")).leaf = true
 	entry({"admin", "services", appname, "server_status"}, call("server_status")).leaf = true
+	entry({"admin", "services", appname, "reverse_server_config"}, call("reverse_server_config")).leaf = true
 	entry({"admin", "services", appname, "server_log"}, call("server_log")).leaf = true
 	entry({"admin", "services", appname, "server_get_log"}, call("server_get_log")).leaf = true
 	entry({"admin", "services", appname, "server_clear_log"}, call("server_clear_log")).leaf = true
@@ -1088,6 +1089,15 @@ function delete_select_shunt_rules()
 		http.redirect(api.url("rule"))
 	else
 		uci_save(true, true)
+	end
+end
+
+function reverse_server_config()
+	local config, address_found = api.reverse_server_config(http.formvalue("id"))
+	if config then
+		http_write_json_ok({ config = config, address_found = address_found })
+	else
+		http_write_json_error()
 	end
 end
 
