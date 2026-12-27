@@ -1,7 +1,7 @@
 #!/bin/sh
 # Builds luci-app-passwall2 and its Persian translation as apk packages with the official OpenWrt
 # SDK, into dist/. Run from the repo root. The first run fetches the feeds (10+ minutes on an ARM
-# Mac); the container is kept, so later runs take about a minute. Reset: docker rm -f rahgozar-sdk
+# Mac); the container is kept (stopped), so later runs take about a minute. Reset: docker rm -f rahgozar-sdk
 set -eu
 sdk=openwrt/sdk:x86-64-25.12.7
 n=rahgozar-sdk
@@ -10,6 +10,7 @@ if ! docker inspect "$n" >/dev/null 2>&1; then
 	docker run -d --platform linux/amd64 --name "$n" "$sdk" sh -c 'while :; do sleep 3600; done' >/dev/null
 fi
 docker start "$n" >/dev/null
+trap 'docker stop -t 1 "$n" >/dev/null' EXIT
 
 # The app is plain Lua and shell (arch "noarch"), so only the host tools luci.mk needs are compiled;
 # NO_DEPS keeps the SDK from cross-compiling every runtime dependency.
