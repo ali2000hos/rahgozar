@@ -24,7 +24,7 @@ docker rm -f "$n" >/dev/null 2>&1 || true
 cleanup() { [ -n "${keep:-}" ] || docker rm -f "$n" >/dev/null 2>&1 || true; rm -rf "$tmp"; }
 trap cleanup EXIT
 
-docker run -d --platform "$platform" --name "$n" --cap-add NET_ADMIN -p 127.0.0.1:18081:80 "$image" /bin/sh -c 'sleep 3600' >/dev/null
+docker run -d --platform "$platform" --name "$n" --cap-add NET_ADMIN -p 127.0.0.1:18081:80 "$image" /bin/sh -c 'while :; do sleep 3600; done' >/dev/null
 
 # install the app the way the package Makefile lays it out
 app=luci-app-passwall2

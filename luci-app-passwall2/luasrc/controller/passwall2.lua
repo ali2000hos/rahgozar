@@ -181,7 +181,7 @@ function link_add_node()
 		end
 		-- If it's the last piece, then it will be executed.
 		if chunk_index + 1 == total_chunks then
-			luci.sys.call("lua /usr/share/passwall2/subscribe.lua add " .. group)
+			luci.sys.call("lua /usr/share/passwall2/subscribe.lua add " .. util.shellquote(group))
 		end
 	end
 end
@@ -228,11 +228,11 @@ end
 function gen_client_config()
 	local id = http.formvalue("id")
 	local config_file = api.TMP_PATH .. "/config_" .. id
-	luci.sys.call(string.format("/usr/share/passwall2/app.sh run_socks flag=config_%s node=%s bind=127.0.0.1 socks_port=1080 config_file=%s no_run=1", id, id, config_file))
+	luci.sys.call(string.format("/usr/share/passwall2/app.sh run_socks flag=config_%s node=%s bind=127.0.0.1 socks_port=1080 config_file=%s no_run=1", util.shellquote(id), util.shellquote(id), util.shellquote(config_file)))
 	if nixio.fs.access(config_file) then
 		http.prepare_content("application/json")
-		http.write(luci.sys.exec("cat " .. config_file))
-		luci.sys.call("rm -f " .. config_file)
+		http.write(luci.sys.exec("cat " .. util.shellquote(config_file)))
+		luci.sys.call("rm -f " .. util.shellquote(config_file))
 	else
 		http.redirect(api.url("node_list"))
 	end
@@ -251,7 +251,7 @@ function get_redir_log()
 	local id = http.formvalue("id")
 	local file_path = api.TMP_PATH .. "/acl/" .. id .. ".log"
 	if nixio.fs.access(file_path) then
-		local content = luci.sys.exec("tail -n 5000 '" .. file_path .. "'")
+		local content = luci.sys.exec("tail -n 5000 " .. util.shellquote(file_path))
 		content = content:gsub("\n", "<br />")
 		http.write(content)
 	else
@@ -263,7 +263,7 @@ function get_socks_log()
 	local name = http.formvalue("name")
 	local path = api.TMP_PATH .. "/" .. name .. ".log"
 	if nixio.fs.access(path) then
-		local content = luci.sys.exec("tail -n 5000 ".. path)
+		local content = luci.sys.exec("tail -n 5000 " .. util.shellquote(path))
 		content = content:gsub("\n", "<br />")
 		http.write(content)
 	else
@@ -298,12 +298,12 @@ function socks_status()
 	local index = http.formvalue("index")
 	local id = http.formvalue("id")
 	e.index = index
-	e.socks_status = luci.sys.call(string.format("/bin/busybox top -bn1 | grep -v -E 'grep|acl/|acl_' | grep '%s/bin/' | grep '%s' > /dev/null", appname, id)) == 0
+	e.socks_status = luci.sys.call(string.format("/bin/busybox top -bn1 | grep -v -E 'grep|acl/|acl_' | grep '%s/bin/' | grep %s > /dev/null", appname, util.shellquote(id or ""))) == 0
 	local use_http = uci_get(id, "http_port") or 0
 	e.use_http = 0
 	if tonumber(use_http) > 0 then
 		e.use_http = 1
-		e.http_status = luci.sys.call(string.format("/bin/busybox top -bn1 | grep -v -E 'grep|acl/|acl_' | grep '%s/bin/' | grep '%s' | grep -E '\\+http|_http' > /dev/null", appname, id)) == 0
+		e.http_status = luci.sys.call(string.format("/bin/busybox top -bn1 | grep -v -E 'grep|acl/|acl_' | grep '%s/bin/' | grep %s | grep -E '\\+http|_http' > /dev/null", appname, util.shellquote(id or ""))) == 0
 	end
 	http_write_json(e)
 end
@@ -639,7 +639,7 @@ function update_rules()
 		http_write_json_error({ message = "missing update target" })
 		return
 	end
-	luci.sys.call("lua /usr/share/passwall2/rule_update.lua log '" .. update .. "' > /dev/null 2>&1 &")
+	luci.sys.call("lua /usr/share/passwall2/rule_update.lua log " .. util.shellquote(update) .. " > /dev/null 2>&1 &")
 	http_write_json()
 end
 
@@ -678,7 +678,7 @@ end
 function server_status()
 	local e = {}
 	e.index = http.formvalue("index")
-	e.status = luci.sys.call(string.format("/bin/busybox top -bn1 | grep -v 'grep' | grep '%s/bin/' | grep -i '%s' >/dev/null", appname .. "_server", http.formvalue("id"))) == 0
+	e.status = luci.sys.call(string.format("/bin/busybox top -bn1 | grep -v 'grep' | grep '%s/bin/' | grep -i %s >/dev/null", appname .. "_server", util.shellquote(http.formvalue("id") or ""))) == 0
 	http_write_json(e)
 end
 
@@ -686,7 +686,7 @@ function server_log()
 	local id = http.formvalue("id")
 	local f_file = api.S_TMP_PATH .. "/" .. id .. ".log"
 	if nixio.fs.access(f_file) then
-		local content = luci.sys.exec("cat " .. f_file)
+		local content = luci.sys.exec("cat " .. util.shellquote(f_file))
 		content = content:gsub("\n", "<br />")
 		http.write(content)
 	else
@@ -795,7 +795,7 @@ function restore_backup()
 			result = { status = "error", message = "Missing chunk data" }
 			return
 		end
-		local file_path = "/tmp/" .. filename
+		local file_path = "/tmp/" .. (filename:match("[^/]+$") or "backup.tar.gz")
 		local decoded = nixio.bin.b64decode(chunk)
 		if not decoded then
 			result = { status = "error", message = "Base64 decode failed" }
@@ -814,7 +814,7 @@ function restore_backup()
 			api.log(0, string.format(" * PassWall2 %s", i18n.translate("Configuration file uploaded successfully…")))
 			local temp_dir = '/tmp/passwall2_bak'
 			api.sys.call("mkdir -p " .. temp_dir)
-			if api.sys.call("tar -xzf " .. file_path .. " -C " .. temp_dir) == 0 then
+			if api.sys.call("tar -xzf " .. util.shellquote(file_path) .. " -C " .. temp_dir) == 0 then
 				for _, backup_file in ipairs(backup_files) do
 					local temp_file = temp_dir .. backup_file
 					if fs.access(temp_file) then
@@ -959,7 +959,7 @@ function subscribe_manual()
 	if uci_url ~= current_url then
 		api.sh_uci_set(c_config, section, "url", current_url, true)
 	end
-	luci.sys.call("lua /usr/share/" .. appname .. "/subscribe.lua start " .. section .. " manual >/dev/null 2>&1 &")
+	luci.sys.call("lua /usr/share/" .. appname .. "/subscribe.lua start " .. util.shellquote(section) .. " manual >/dev/null 2>&1 &")
 	http_write_json({ success = true, msg = "Subscribe triggered." })
 end
 
