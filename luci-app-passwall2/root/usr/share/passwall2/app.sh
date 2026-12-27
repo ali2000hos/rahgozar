@@ -1005,9 +1005,9 @@ start() {
 stop() {
 	clean_log
 	eval_cache_var
-	close_reverse_ports
 	[ -n "$USE_TABLES" ] && source $APP_PATH/${USE_TABLES}.sh stop
 	delete_ip2route
+	close_reverse_ports
 	# Kill the SS plugin process
 	# kill_all xray-plugin v2ray-plugin obfs-local shadow-tls
 	local pid_file pid

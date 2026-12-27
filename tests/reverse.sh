@@ -17,7 +17,8 @@ done
 {
 	cat <<'LUA'
 local flag, inbounds = "acl_default", {}
-local api = { log = function() end, TMP_PATH = "/tmp/x" }
+local GLOBAL = { DNS_HOSTNAME = {} }
+local api = { log = function() end, TMP_PATH = "/tmp/x", datatypes = { hostname = function() return true end } }
 local sys = { call = function() end }
 LUA
 	sed -n '/local reverse_tags, reverse_rules/,/function gen_outbound_get_tag/p' "$src/passwall2/util_xray.lua" | sed '$d'
@@ -30,6 +31,7 @@ assert(inbounds[1].listen == "127.0.0.1" and inbounds[1].port == 8444)
 local portal = inbounds[2]
 assert(portal.port == 8443 and portal.settings.clients[1].reverse.tag == "reverse-n1")
 assert(portal.streamSettings.realitySettings.serverNames[1] == "example.com")
+assert(GLOBAL.DNS_HOSTNAME["example.com"], "dest resolves directly")
 -- fail closed
 node[".name"], node.reverse_private_key = "n2", ""
 assert(gen_reverse(node) == "blackhole")

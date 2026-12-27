@@ -1467,6 +1467,8 @@ function gen_config(var)
 			}
 		})
 		table.insert(reverse_rules, { inboundTag = { dest_tag }, outboundTag = "direct" })
+		-- dest must resolve directly: remote DNS goes through this tunnel, which is not up yet.
+		if api.datatypes.hostname(host) then GLOBAL.DNS_HOSTNAME[host] = true end
 		sys.call(string.format("mkdir -p %s && touch %s/%d", api.TMP_PATH .. "/reverse_port", api.TMP_PATH .. "/reverse_port", port))
 		reverse_tags[id] = tag
 		return tag
@@ -1584,6 +1586,8 @@ function gen_config(var)
 					}
 					local preproxy_node_id = node[rule_name .. "_proxy_tag"]
 					if preproxy_node_id == _node_id then preproxy_node_id = nil end
+					local target = preproxy_node_id and get_node_by_id(_node_id)
+					if target and target.protocol == "_reverse" then preproxy_node_id = nil end
 					if preproxy_node_id then
 						proxy_table.chain_proxy = "2"
 						proxy_table.to_node = _node_id
