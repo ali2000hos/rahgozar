@@ -911,8 +911,19 @@ acl_node() {
 	done
 }
 
+close_reverse_ports() {
+	local section found
+	for section in $(uci -q show firewall | sed -n 's/^firewall\.\(rahgozar_reverse_[0-9]*\)=rule$/\1/p'); do
+		uci -q delete firewall.${section}
+		found=1
+	done
+	[ -n "$found" ] && uci -q commit firewall && /etc/init.d/firewall reload >/dev/null 2>&1
+}
+
 open_reverse_ports() {
 	local file port
+	# a crash or a port change must not leave an old WAN port open
+	close_reverse_ports
 	for file in "$TMP_PATH"/reverse_port/*; do
 		[ -f "$file" ] || continue
 		port=${file##*/}
@@ -926,15 +937,6 @@ open_reverse_ports() {
 		EOF
 	done
 	[ -n "$port" ] && uci -q commit firewall && /etc/init.d/firewall reload >/dev/null 2>&1
-}
-
-close_reverse_ports() {
-	local section found
-	for section in $(uci -q show firewall | sed -n 's/^firewall\.\(rahgozar_reverse_[0-9]*\)=rule$/\1/p'); do
-		uci -q delete firewall.${section}
-		found=1
-	done
-	[ -n "$found" ] && uci -q commit firewall && /etc/init.d/firewall reload >/dev/null 2>&1
 }
 
 start() {

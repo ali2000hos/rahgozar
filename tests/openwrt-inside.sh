@@ -117,7 +117,9 @@ grep -q '"mark": *255' /tmp/portal.json
 TMP_PATH=/tmp/etc/passwall2
 eval "$(sed -n '/^open_reverse_ports()/,/^}/p;/^close_reverse_ports()/,/^}/p' /usr/share/passwall2/app.sh)"
 [ -f "$TMP_PATH/reverse_port/8443" ] || { echo "FAIL: generator did not record the port"; exit 1; }
+uci set firewall.rahgozar_reverse_9999=rule; uci commit firewall # left over from a crash
 open_reverse_ports || true
+! uci -q get firewall.rahgozar_reverse_9999 >/dev/null || { echo "FAIL: stale firewall rule kept"; exit 1; }
 [ "$(uci -q get firewall.rahgozar_reverse_8443.dest_port)" = 8443 ] || { echo "FAIL: firewall rule missing"; exit 1; }
 fw4 print 2>/dev/null | grep -q 'rahgozar_reverse_8443' && echo "ok: fw4 renders the WAN accept rule" ||
 	{ echo "FAIL: fw4 does not render the rule"; exit 1; }

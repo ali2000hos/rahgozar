@@ -2200,7 +2200,9 @@ local current_node = map:get(section)
 		<input id="exportUrlBtn" type="button" class="btn cbi-button cbi-button-apply" value='<%:Build Share URL%>' onclick="return exportUrl(this, '<%=self.option%>', '<%=self.value%>')" />
 		<input id="genQrcodeBtn" type="button" class="btn cbi-button cbi-button-apply" value='<%:Generate QRCode%>' onclick="return genQrcode(this, '<%=self.option%>', '<%=self.value%>')" />
 		<% end -%>
+		<% if current_node.protocol ~= "_reverse" then -%>
 		<input id="exportConfigFileBtn" type="button" class="btn cbi-button cbi-button-apply" value='<%:Export Config File%>' onclick="return exportConfigFile(this, '<%=self.value%>')" />
+		<% end -%>
 	</div>
 	<div id="qrcode_div" style="padding:5px 0;display:none">
 		<div id="qrcode" style="display:flex;justify-content:center;"></div>
