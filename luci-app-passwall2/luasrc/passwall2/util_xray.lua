@@ -1803,7 +1803,8 @@ function gen_config(var)
 		end
 		new_dns_server.tag = "dns-in-bootstrap"
 		new_dns_server.domains = hostname
-		table.insert(dns_servers, #dns_servers - 1, {
+		-- position 0 would leave index 1 empty and ipairs() would skip every server
+		table.insert(dns_servers, math.max(#dns_servers - 1, 1), {
 			outboundTag = "direct",
 			server = new_dns_server
 		})

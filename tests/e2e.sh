@@ -69,12 +69,14 @@ done
 probe() { docker exec "$n-lua" wget -qO- -T 8 --header 'Host: example.com' "http://$n-portal:18080/" 2>/dev/null; }
 
 docker run -d --name "$n-portal" --network "$n" --cap-add NET_ADMIN -v "$tmp:/cfg:ro" "$xray" run -c /cfg/portal.json >/dev/null
-sleep 2
+until docker exec "$n-lua" nc -z "$n-portal" 18080; do sleep 0.2; done
 if probe >/dev/null; then echo "FAIL: reachable without a bridge"; exit 1; fi
 echo "ok: blocked without a bridge"
 
 docker run -d --name "$n-bridge" --network "$n" -v "$tmp:/cfg:ro" "$xray" run -c /cfg/bridge.json >/dev/null
-sleep 5
+start=$(date +%s)
+until probe | grep -q 'Example Domain' || [ $(($(date +%s) - start)) -ge 60 ]; do sleep 1; done
+echo "waited $(($(date +%s) - start))s for the tunnel"
 if probe | grep -q 'Example Domain'; then
 	echo "PASS: traffic went portal -> bridge -> internet"
 else

@@ -417,8 +417,10 @@ for k, v in pairs(nodes_table) do
 	end
 	o_node:value(v.id, v["remark"])
 	o_node.group[#o_node.group+1] = (v.group and v.group ~= "") and v.group or translate("default")
-	o_socks:value(v.id, v["remark"])
-	o_socks.group[#o_socks.group+1] = (v.group and v.group ~= "") and v.group or translate("default")
+	if v.protocol ~= "_reverse" then
+		o_socks:value(v.id, v["remark"])
+		o_socks.group[#o_socks.group+1] = (v.group and v.group ~= "") and v.group or translate("default")
+	end
 	if v.node_type == "normal" or v.protocol == "_balancing" or v.protocol == "_urltest" then
 		--Shunt node has its own separate options.
 		s.fields["remote_fakedns"]:depends({ node = v.id })
