@@ -2524,9 +2524,9 @@ end
 -- Returns the JSON and whether the router address could be filled in.
 function reverse_server_config(id)
 	local node = uci:get_all(c_config, id or "")
-	if not node or node.protocol ~= "_reverse" then return end
+	if not node or node.protocol ~= "_reverse" or (node.reverse_private_key or "") == "" then return end
 	local port, host = tonumber(node.reverse_port), (node.reverse_dest or ""):match("^([%w%.%-]+):%d+$")
-	local _, public = xray_x25519(node.reverse_private_key or "")
+	local _, public = xray_x25519(node.reverse_private_key)
 	if not (port and host and public and node.reverse_uuid and node.reverse_short_id) then return end
 	local address = sys.exec(". /usr/share/passwall2/utils.sh; . /lib/functions/network.sh; get_wan_ips ip4 2>/dev/null"):match("%S+")
 	local found = address ~= nil and is_public_ipv4(address)

@@ -2208,7 +2208,7 @@ local current_node = map:get(section)
 	</div>
 	<% if current_node.protocol == "_reverse" then -%>
 	<div id="server_config_box" style="display:none;padding:5px 0">
-		<div class="cbi-value-description"><%:Paste this into the Xray config of the remote server. Keep it secret: whoever has it can receive this router's traffic.%></div>
+		<div class="cbi-value-description" style="white-space:normal;line-height:1.5"><%:Merge this into the remote server's Xray config, do not replace it: add the outbounds after the existing ones and put the routing rule first. Keep it secret: whoever has it can receive this router's traffic.%></div>
 		<div id="server_config_note" style="color:#fb6340"></div>
 		<textarea id="server_config" readonly rows="16" dir="ltr" style="width:100%;font-family:monospace"></textarea>
 	</div>

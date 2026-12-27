@@ -2714,8 +2714,8 @@ msgstr "خودکار ساخته می‌شود."
 msgid "Copy server config"
 msgstr "کپی تنظیم سرور"
 
-msgid "Paste this into the Xray config of the remote server. Keep it secret: whoever has it can receive this router's traffic."
-msgstr "این را در تنظیم Xray سرور خارج بگذار. محرمانه است: هر کس آن را داشته باشد می‌تواند ترافیک این روتر را دریافت کند."
+msgid "Merge this into the remote server's Xray config, do not replace it: add the outbounds after the existing ones and put the routing rule first. Keep it secret: whoever has it can receive this router's traffic."
+msgstr "این را به تنظیم Xray سرور خارج اضافه کن و جایش نگذار: خروجی‌ها بعد از خروجی‌های موجود، قانون مسیریابی اول قانون‌ها. محرمانه است: هر کس آن را داشته باشد می‌تواند ترافیک این روتر را دریافت کند."
 
 msgid "Save the node first, then try again."
 msgstr "اول گره را ذخیره کن، بعد دوباره بزن."
