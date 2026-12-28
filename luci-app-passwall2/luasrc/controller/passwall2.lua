@@ -284,9 +284,21 @@ function clear_log()
 	luci.sys.call("echo '' > /tmp/log/passwall2.log")
 end
 
+local function core_running()
+	return luci.sys.call("pgrep -f '%s/bin/.*/acl_default\\.json' >/dev/null" % api.TMP_PATH) == 0
+end
+
+-- The status page checks go the way LAN devices go: the main node's SOCKS port applies the same
+-- routing rules, while the router's own traffic can skip them (localhost proxy off, a system VPN).
+local function via_node()
+	local port = tonumber(uci:get(appname, "@global[0]", "node_socks_port"))
+	if not port or not core_running() then return "" end
+	return " -x socks5h://127.0.0.1:" .. port
+end
+
 function index_status()
 	local e = {}
-	e["global_status"] = luci.sys.call("pgrep -f '%s/bin/.*/acl_default\\.json' >/dev/null" % api.TMP_PATH) == 0
+	e["global_status"] = core_running()
 	e["reverse"] = api.reverse_status()
 	http_write_json(e)
 end
@@ -331,7 +343,7 @@ function iran_status()
 	for _, site in ipairs(iran_sites) do
 		targets[#targets + 1] = { name = site, url = "https://www." .. site .. "/" }
 	end
-	local results = api.probe_results(luci.sys.exec("curl --parallel " .. probe_options .. " -I " .. probe_args(targets)))
+	local results = api.probe_results(luci.sys.exec("curl --parallel " .. probe_options .. via_node() .. " -I " .. probe_args(targets)))
 	local sites = {}
 	for _, t in ipairs(targets) do
 		local r = results[t.url]
@@ -355,8 +367,9 @@ function service_status()
 	local trace = { url = "https://api.anthropic.com/cdn-cgi/trace", body = os.tmpname() }
 	local gets = { trace }
 	for _, t in ipairs(get_services) do gets[#gets + 1] = t end
-	local results = api.probe_results(luci.sys.exec("curl --parallel " .. probe_options .. " -I " .. probe_args(head_services) ..
-		" --next " .. probe_options .. " " .. probe_args(gets)))
+	local options = probe_options .. via_node()
+	local results = api.probe_results(luci.sys.exec("curl --parallel " .. options .. " -I " .. probe_args(head_services) ..
+		" --next " .. options .. " " .. probe_args(gets)))
 	local services = {}
 	for _, list in ipairs({ get_services, head_services }) do
 		for _, t in ipairs(list) do
@@ -375,7 +388,7 @@ function connect_status()
 	e.use_time = ""
 	local url = http.formvalue("url") or ""
 	if not url:match("^https?://") then return http_write_json(e) end
-	local result = luci.sys.exec('curl --connect-timeout 3 -o /dev/null -I -sk -A "Mozilla/5.0" -w "%{http_code}:%{time_appconnect}" ' .. util.shellquote(url))
+	local result = luci.sys.exec('curl --connect-timeout 3 -o /dev/null -I -sk -A "Mozilla/5.0" -w "%{http_code}:%{time_appconnect}"' .. via_node() .. " " .. util.shellquote(url))
 	local code, use_time = result:match("^(%d+):([%d%.]+)")
 	if code and tonumber(code) ~= 0 then
 		if use_time:find("%.") then
