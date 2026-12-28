@@ -17,9 +17,11 @@ _M.order = {
 }
 
 -- The LuCI package has its own update flow and is not a binary component.
+-- It updates from this fork's releases: the upstream package would overwrite the added features.
+-- A release asset rather than api.github.com, whose anonymous limit a shared exit address uses up.
 _M.passwall2 = {
 	name = "PassWall2",
-	get_url = gh_release_url
+	get_url = function() return "https://github.com/ali2000hos/rahgozar/releases/latest/download/release.json" end
 }
 
 _M["sing-box"] = {

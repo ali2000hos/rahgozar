@@ -18,6 +18,8 @@ i18n = require "luci.i18n"
 
 curl_args = { "-skfL", "--connect-timeout 3", "--retry 3", "-H 'Accept: */*'" }
 command_timeout = 300
+-- The app's own update is installed as root and unsigned, so unlike curl_args it checks the certificate.
+self_curl_args = { "-sfL", "--connect-timeout 3", "--retry 3", "-H 'Accept: */*'" }
 DIRECT_GID = 9912
 OPENWRT_ARCH = nil
 DISTRIB_ARCH = nil
@@ -1322,15 +1324,17 @@ local default_file_tree = {
 	riscv64 = "riscv64"
 }
 
-function get_api_json(url)
-	local gh_proxy = uci_get_c("@global_app[0]", "gh_proxy_url") or ""
+function get_api_json(url, args)
+	args = args or curl_args
+	-- A third-party GitHub proxy would supply both the packages and their digests, so not for the self update.
+	local gh_proxy = args ~= self_curl_args and uci_get_c("@global_app[0]", "gh_proxy_url") or ""
 	local return_code, content
 	if gh_proxy ~= "" then
 		if gh_proxy:sub(-1) ~= "/" then gh_proxy = gh_proxy .. "/" end
 		url = gh_proxy .. url
-		return_code, content = curl_direct(url, nil, curl_args)
+		return_code, content = curl_direct(url, nil, args)
 	else
-		return_code, content = curl_auto(url, nil, curl_args)
+		return_code, content = curl_auto(url, nil, args)
 	end
 	if return_code ~= 0 or content == "" then return {} end
 	return jsonc.parse(content) or {}
@@ -1469,10 +1473,10 @@ function to_download(app_name, url, size, task_id, keep_files)
 		end
 	end
 
-	local _curl_args = clone(curl_args)
+	local _curl_args = clone(app_name == appname and self_curl_args or curl_args)
 	table.insert(_curl_args, "--speed-limit 51200 --speed-time 15 --max-time 300")
 
-	local gh_proxy = uci_get_c("@global_app[0]", "gh_proxy_url") or ""
+	local gh_proxy = app_name ~= appname and uci_get_c("@global_app[0]", "gh_proxy_url") or ""
 	local return_code, result
 	if gh_proxy ~= "" then
 		if gh_proxy:sub(-1) ~= "/" then gh_proxy = gh_proxy .. "/" end
@@ -1710,13 +1714,13 @@ local function self_update_languages()
 end
 
 function to_check_self()
-	local release = get_api_json(com[appname]:get_url())
+	local release = get_api_json(com[appname]:get_url(), self_curl_args)
 	if type(release) == "table" and #release > 0 then release = release[1] end
 	if type(release) ~= "table" or not release.tag_name then
 		return {code = 1, error = i18n.translate("Get remote version info failed.")}
 	end
 	local local_version = get_version()
-	local remote_version = release.tag_name:gsub("^v", ""):gsub("%-r(%d+)$", "-%1")
+	local remote_version = release.tag_name:gsub("^rahgozar%-", ""):gsub("%-r(%d+)$", "-%1")
 	local package_version = remote_version:gsub("%-(%d+)$", "-r%1")
 	local language_version = remote_version:match("^(%d+%.%d+%.%d+)") or remote_version
 	local apk = sys.call("command -v apk >/dev/null 2>&1") == 0
@@ -1733,10 +1737,15 @@ function to_check_self()
 		if wanted[asset.name] then found[wanted[asset.name]] = asset end
 	end
 	local selected = {}
+	-- A language this release does not ship is left as it is, instead of blocking the update.
+	local shipped = {}
 	for _, code in ipairs(languages) do
-		if not found[code] then return {code = 1, error = i18n.translate("Get remote version info failed.")} end
-		selected[#selected + 1] = found[code]
+		if found[code] then
+			shipped[#shipped + 1] = code
+			selected[#selected + 1] = found[code]
+		end
 	end
+	languages = shipped
 	if not main then return {code = 1, error = i18n.translate("Get remote version info failed.")} end
 	local assets = {main}
 	for _, asset in ipairs(selected) do assets[#assets + 1] = asset end
