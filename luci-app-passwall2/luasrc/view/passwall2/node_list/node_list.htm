@@ -293,6 +293,48 @@ table td, .table .td {
 		margin: 0 !important;
 	}
 
+	/* the three list options share one row instead of three */
+	.cbi-section-node[id*="@global_other"] {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		align-items: center;
+		gap: .5rem 2rem;
+	}
+
+	.cbi-section-node[id*="@global_other"] > .cbi-value {
+		display: flex;
+		align-items: center;
+		gap: .5rem;
+		margin: 0;
+		padding: 0;
+	}
+
+	.cbi-section-node[id*="@global_other"] .cbi-value-title,
+	.cbi-section-node[id*="@global_other"] .cbi-value-field {
+		float: none;
+		width: auto;
+		margin: 0;
+		padding: 0;
+	}
+
+	/* quieter rows: smaller buttons, the less used ones fade until pointed at */
+	.pw-actions .cbi-button {
+		padding-inline: .6em;
+		font-size: .85em;
+	}
+
+	.pw-actions .cbi-button[value="<%:To Top%>"],
+	.pw-actions .cbi-button[value="<%:Copy%>"],
+	.pw-actions .cbi-button[value="<%:Delete%>"] {
+		opacity: .8;
+	}
+
+	.pw-actions .cbi-button:hover,
+	.pw-actions .cbi-button:focus-visible {
+		opacity: 1;
+	}
+
 	#modal-mask {
 		display: none;
 		position: fixed;
@@ -1384,11 +1426,11 @@ table td, .table .td {
 <div class="pw-toolbar">
 	<input class="btn cbi-button cbi-button-add" type="button" onclick="node_action('add')" value="<%:Add%>" />
 	<input class="btn cbi-button cbi-button-add" type="button" onclick="add_link_div.open()" value="<%:Add the node via the link%>" />
-	<input class="btn cbi-button cbi-button-remove" type="button" onclick="node_action('del_all')" value="<%:Clear all nodes%>" />
 	<input class="btn cbi-button cbi-button-remove" type="button" onclick="delete_select_nodes()" value="<%:Delete select nodes%>" />
 	<input class="btn cbi-button cbi-button-edit" type="button" id="select_all_btn" onclick="checked_all_node(this)" value="<%:Select all%>" />
 	<input class="btn cbi-button cbi-button-edit" type="button" onclick="reassign_group_div.open()" value="<%:Reassign Group%>" />
 	<button class="btn cbi-button cbi-button-apply" type="submit" name="cbi.apply" value="1"><%:Save & Apply%></button>
+	<input class="btn cbi-button cbi-button-remove" type="button" style="margin-inline-start:1.5rem!important" onclick="node_action('del_all')" value="<%:Clear all nodes%>" />
 	<!--<input class="btn cbi-button cbi-button-save" type="submit" name="cbi.save" value="<%:Save%>" />-->
 	<!--<input class="btn cbi-button cbi-button-reset" type="button" value="<%:Reset%>" onclick="location.href='<%=REQUEST_URI%>'" />-->
 </div>
@@ -1486,7 +1528,7 @@ table td, .table .td {
 			} else if (protocol == "_shunt") {
 				p = "<%:Shunt%>";
 			} else if (protocol == "_reverse") {
-				p = "Reverse";
+				p = "<%:Reverse Proxy%>";
 			} else if (protocol == "_iface") {
 				p = "<%:Interface%>";
 			} else if (protocol == "_custom") {
