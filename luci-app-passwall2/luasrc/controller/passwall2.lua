@@ -283,14 +283,14 @@ end
 
 function index_status()
 	local e = {}
-	e["global_status"] = luci.sys.call("/bin/busybox top -bn1 | grep -v 'grep' | grep '%s/bin/' | grep '/acl_default\\.json' >/dev/null" % api.TMP_PATH) == 0
+	e["global_status"] = luci.sys.call("pgrep -f '%s/bin/.*/acl_default\\.json' >/dev/null" % api.TMP_PATH) == 0
 	e["reverse"] = api.reverse_status()
 	http_write_json(e)
 end
 
 function haproxy_status()
 	local e = {}
-	e["status"] = luci.sys.call(string.format("/bin/busybox top -bn1 | grep -v grep | grep '%s/bin/' | grep haproxy >/dev/null", appname)) == 0
+	e["status"] = luci.sys.call(string.format("pgrep -f '%s/bin/.*haproxy' >/dev/null", appname)) == 0
 	http_write_json(e)
 end
 
@@ -299,12 +299,12 @@ function socks_status()
 	local index = http.formvalue("index")
 	local id = http.formvalue("id")
 	e.index = index
-	e.socks_status = luci.sys.call(string.format("/bin/busybox top -bn1 | grep -v -E 'grep|acl/|acl_' | grep '%s/bin/' | grep %s > /dev/null", appname, util.shellquote(id or ""))) == 0
+	e.socks_status = luci.sys.call(string.format("pgrep -af '%s/bin/' | grep -v -E 'acl/|acl_' | grep %s > /dev/null", appname, util.shellquote(id or ""))) == 0
 	local use_http = uci_get(id, "http_port") or 0
 	e.use_http = 0
 	if tonumber(use_http) > 0 then
 		e.use_http = 1
-		e.http_status = luci.sys.call(string.format("/bin/busybox top -bn1 | grep -v -E 'grep|acl/|acl_' | grep '%s/bin/' | grep %s | grep -E '\\+http|_http' > /dev/null", appname, util.shellquote(id or ""))) == 0
+		e.http_status = luci.sys.call(string.format("pgrep -af '%s/bin/' | grep -v -E 'acl/|acl_' | grep %s | grep -E '\\+http|_http' > /dev/null", appname, util.shellquote(id or ""))) == 0
 	end
 	http_write_json(e)
 end
@@ -315,9 +315,8 @@ function connect_status()
 	local url = http.formvalue("url") or ""
 	if not url:match("^https?://") then return http_write_json(e) end
 	local result = luci.sys.exec('curl --connect-timeout 3 -o /dev/null -I -sk -A "Mozilla/5.0" -w "%{http_code}:%{time_appconnect}" ' .. util.shellquote(url))
-	local code = tonumber(luci.sys.exec("echo -n '" .. result .. "' | awk -F ':' '{print $1}'") or "0")
-	if code ~= 0 then
-		local use_time = luci.sys.exec("echo -n '" .. result .. "' | awk -F ':' '{print $2}'")
+	local code, use_time = result:match("^(%d+):([%d%.]+)")
+	if code and tonumber(code) ~= 0 then
 		if use_time:find("%.") then
 			e.use_time = string.format("%.2f", use_time * 1000)
 		else
