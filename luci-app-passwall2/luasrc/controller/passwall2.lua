@@ -341,7 +341,9 @@ local iran_sites = { "time.ir", "isna.ir", "irna.ir", "varzesh3.com", "aparat.co
 function iran_status()
 	local targets = {}
 	for _, site in ipairs(iran_sites) do
-		targets[#targets + 1] = { name = site, url = "https://www." .. site .. "/" }
+		-- www.snapp.ir points at a host that never answers, the site lives on the bare name
+		local host = site == "snapp.ir" and site or "www." .. site
+		targets[#targets + 1] = { name = site, url = "https://" .. host .. "/" }
 	end
 	local results = api.probe_results(luci.sys.exec("curl --parallel " .. probe_options .. via_node() .. " -I " .. probe_args(targets)))
 	local sites = {}
