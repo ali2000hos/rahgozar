@@ -149,6 +149,7 @@ local reg = warp.parse_registration(jsonc.stringify({ config = { client_id = "AQ
 assert(reg.addresses[1] == "172.16.0.2/32" and reg.addresses[2] == "2606:4700::2/128")
 local config = warp.scan_config(reg, "yAnz5TF+lXXJte14tji3zlMNq+hd2rYUIgJBgB3fBmk=", { address = "127.0.0.1", port = 40999 }, 40998)
 assert(table.concat(config.outbounds[1].settings.reserved, ",") == "1,2,3")
+assert(table.concat(warp.reserved("AAEC"), ",") == "0,1,2")
 io.write(jsonc.stringify(config))
 LUA
 lua /tmp/warp.lua > /tmp/warp.json

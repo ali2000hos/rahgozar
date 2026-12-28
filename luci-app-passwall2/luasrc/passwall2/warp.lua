@@ -52,10 +52,16 @@ function M.random_endpoints(count)
 	return list
 end
 
+-- not api.base64Decode: it drops zero bytes, and a client id may hold one
+function M.reserved(client_id)
+	local bytes, raw = {}, require("nixio").bin.b64decode(client_id) or ""
+	for i = 1, #raw do bytes[i] = raw:byte(i) end
+	return bytes
+end
+
 -- The same outbound the node will use, so a candidate gets the real handshake and noise.
 function M.scan_config(reg, secret_key, endpoint, port)
-	local reserved, raw = {}, api.base64Decode(reg.client_id)
-	for i = 1, #raw do reserved[i] = raw:byte(i) end
+	local reserved = M.reserved(reg.client_id)
 	return { log = { loglevel = "none" },
 		inbounds = { { listen = "127.0.0.1", port = port, protocol = "socks" } },
 		outbounds = { { protocol = "wireguard",
@@ -92,7 +98,7 @@ function M.node_values(reg, secret_key, endpoint)
 		type = "Xray", protocol = "wireguard", remarks = "WARP", add_mode = "1",
 		address = endpoint.address, port = tostring(endpoint.port),
 		wireguard_secret_key = secret_key, wireguard_public_key = reg.public_key,
-		wireguard_local_address = reg.addresses, wireguard_reserved = reg.client_id,
+		wireguard_local_address = reg.addresses, wireguard_reserved = table.concat(M.reserved(reg.client_id), ","),
 		wireguard_mtu = "1280", wireguard_keepAlive = "25",
 		use_finalmask = "1", finalmask = api.base64Encode(jsonc.stringify(M.finalmask))
 	}
