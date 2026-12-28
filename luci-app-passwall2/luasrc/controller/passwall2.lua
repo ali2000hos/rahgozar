@@ -290,7 +290,7 @@ end
 
 function haproxy_status()
 	local e = {}
-	e["status"] = luci.sys.call(string.format("pgrep -f '%s/bin/.*haproxy' >/dev/null", appname)) == 0
+	e["status"] = luci.sys.call(string.format("pgrep -f '%s/[b]in/.*haproxy' >/dev/null", appname)) == 0
 	http_write_json(e)
 end
 
@@ -299,12 +299,12 @@ function socks_status()
 	local index = http.formvalue("index")
 	local id = http.formvalue("id")
 	e.index = index
-	e.socks_status = luci.sys.call(string.format("pgrep -af '%s/bin/' | grep -v -E 'acl/|acl_' | grep %s > /dev/null", appname, util.shellquote(id or ""))) == 0
+	e.socks_status = luci.sys.call(string.format("pgrep -af '%s/[b]in/' | grep -v -E 'acl/|acl_' | grep %s > /dev/null", appname, util.shellquote(id or ""))) == 0
 	local use_http = uci_get(id, "http_port") or 0
 	e.use_http = 0
 	if tonumber(use_http) > 0 then
 		e.use_http = 1
-		e.http_status = luci.sys.call(string.format("pgrep -af '%s/bin/' | grep -v -E 'acl/|acl_' | grep %s | grep -E '\\+http|_http' > /dev/null", appname, util.shellquote(id or ""))) == 0
+		e.http_status = luci.sys.call(string.format("pgrep -af '%s/[b]in/' | grep -v -E 'acl/|acl_' | grep %s | grep -E '\\+http|_http' > /dev/null", appname, util.shellquote(id or ""))) == 0
 	end
 	http_write_json(e)
 end

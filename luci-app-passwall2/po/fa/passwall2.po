@@ -2720,8 +2720,8 @@ msgstr "این را در کانفیگ Xray سرور خارج ادغام کن، �
 msgid "Copy tunnel link"
 msgstr "کپی لینک تونل"
 
-msgid "In 3x-ui: Xray settings, Reverse tab, add a bridge and paste this link. Keep it secret: whoever has it can receive the traffic of this router."
-msgstr "در 3x-ui: تنظیمات Xray، تب Reverse، یک bridge اضافه کن و این لینک را بچسبان. محرمانه نگهش دار: هر کس آن را داشته باشد می‌تواند ترافیک این روتر را بگیرد."
+msgid "In a panel with a Reverse tab (3x-ui classic): Xray settings, Reverse, add a bridge and paste this link. Keep it secret: whoever has it can receive the traffic of this router."
+msgstr "در پنلی که تب Reverse دارد (3x-ui classic): تنظیمات Xray، تب Reverse، یک bridge اضافه کن و این لینک را بچسبان. محرمانه نگهش دار: هر کس آن را داشته باشد می‌تواند ترافیک این روتر را بگیرد."
 
 msgid "Save the node first, then try again."
 msgstr "اول گره را ذخیره کن، بعد دوباره بزن."
