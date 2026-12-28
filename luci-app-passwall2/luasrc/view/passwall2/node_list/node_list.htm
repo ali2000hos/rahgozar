@@ -678,6 +678,27 @@ table td, .table .td {
 				const current_group = dom ? (dom.getAttribute("group_name") || "default") : "default";
 				window.location.href='<%=api.url("add_node")%>?redirect=1&group=' + current_group;
 				break;
+			case "warp": {
+				if (!confirm('<%:Create a free Cloudflare WARP account for this router? This accepts the Cloudflare terms of service.%>')) break;
+				const button = a;
+				button.disabled = true;
+				button.value = '<%:Searching for a server...%>';
+				const tab = document.getElementById("node_list").getElementsByClassName("cbi-tab")[0];
+				XHR.get('<%=api.url("add_warp")%>', { group: tab ? (tab.getAttribute("group_name") || "default") : "default" },
+					function(x, data) {
+						if (data && data.result) {
+							window.location.href = '<%=api.url("node_list")%>';
+							return;
+						}
+						button.disabled = false;
+						button.value = '<%:Add WARP%>';
+						alert(data && data.error == "xray" ? '<%:WARP needs the Xray core.%>'
+							: data && data.error == "register" ? '<%:WARP registration failed. Cloudflare may be blocked here.%>'
+							: data && data.error == "scan" ? '<%:No WARP server answered. Try again.%>'
+							: '<%:Error%>');
+					});
+				break;
+			}
 			case "copy":
 				window.location.href = '<%=api.url("copy_node")%>' + "?section=" + cbi_id;
 				break;
@@ -1427,6 +1448,7 @@ table td, .table .td {
 <div class="pw-toolbar">
 	<input class="btn cbi-button cbi-button-add" type="button" onclick="node_action('add')" value="<%:Add%>" />
 	<input class="btn cbi-button cbi-button-add" type="button" onclick="add_link_div.open()" value="<%:Add the node via the link%>" />
+	<input class="btn cbi-button cbi-button-add" type="button" onclick="node_action('warp', null, this)" value="<%:Add WARP%>" />
 	<input class="btn cbi-button cbi-button-remove" type="button" onclick="delete_select_nodes()" value="<%:Delete select nodes%>" />
 	<input class="btn cbi-button cbi-button-edit" type="button" id="select_all_btn" onclick="checked_all_node(this)" value="<%:Select all%>" />
 	<input class="btn cbi-button cbi-button-edit" type="button" onclick="reassign_group_div.open()" value="<%:Reassign Group%>" />

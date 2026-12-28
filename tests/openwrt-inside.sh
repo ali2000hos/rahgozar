@@ -137,6 +137,89 @@ done
 ! grep -qF "$private" /tmp/link.txt || { echo "FAIL: tunnel link leaks the private key"; exit 1; }
 echo "ok: tunnel link"
 
+# WARP without Cloudflare: parse a canned registration, then let Xray run the scan config
+# against a local UDP port and check the noise packets arrive before the handshake
+cat > /tmp/warp.lua <<'LUA'
+local warp = require("luci.passwall2.warp")
+local jsonc = require("luci.jsonc")
+assert(warp.parse_registration("Forbidden") == nil)
+local reg = warp.parse_registration(jsonc.stringify({ config = { client_id = "AQID",
+	peers = { { public_key = "bmXOC+F1FxEMF9dyiK2H5/1SUtzH0JuVo51h2wPfgyo=" } },
+	interface = { addresses = { v4 = "172.16.0.2", v6 = "2606:4700::2" } } } }))
+assert(reg.addresses[1] == "172.16.0.2/32" and reg.addresses[2] == "2606:4700::2/128")
+local config = warp.scan_config(reg, "yAnz5TF+lXXJte14tji3zlMNq+hd2rYUIgJBgB3fBmk=", { address = "127.0.0.1", port = 40999 }, 40998)
+assert(table.concat(config.outbounds[1].settings.reserved, ",") == "1,2,3")
+io.write(jsonc.stringify(config))
+LUA
+lua /tmp/warp.lua > /tmp/warp.json
+cat > /tmp/udp.lua <<'LUA'
+local nixio = require("nixio")
+local s = assert(nixio.socket("inet", "dgram"))
+assert(s:bind("127.0.0.1", 40999))
+s:setopt("socket", "rcvtimeo", 3)
+local sizes = {}
+while true do
+	local data = s:recvfrom(2048)
+	if not data then break end
+	sizes[#sizes + 1] = #data
+	if #data == 148 then break end
+end
+print(table.concat(sizes, " "))
+LUA
+lua /tmp/udp.lua > /tmp/warp.udp &
+udp_pid=$!
+xray run -c /tmp/warp.json >/dev/null 2>&1 &
+warp_pid=$!
+sleep 1
+curl -s -m 2 -x socks5h://127.0.0.1:40998 http://192.0.2.1/ >/dev/null 2>&1 || true
+kill $warp_pid 2>/dev/null || true
+wait $udp_pid
+# three noise packets, then the 148-byte WireGuard handshake
+awk '{ exit !(NF >= 4 && $NF == 148) }' /tmp/warp.udp && echo "ok: WARP noise then handshake: $(cat /tmp/warp.udp)" ||
+	{ echo "FAIL: WARP packets were: $(cat /tmp/warp.udp)"; exit 1; }
+
+# the endpoint scan against a WireGuard server on this router: it must skip the dead port
+cat > /tmp/scan.lua <<'LUA'
+local api = require("luci.passwall2.api")
+local warp = require("luci.passwall2.warp")
+local jsonc = require("luci.jsonc")
+local client, server = api.gen_wireguard_key(), api.gen_wireguard_key()
+require("nixio.fs").writefile("/tmp/wgserver.json", jsonc.stringify({
+	inbounds = { { listen = "127.0.0.1", port = 40997, protocol = "wireguard", settings = {
+		secretKey = server.private_key, noKernelTun = true, peers = { { publicKey = client.public_key, allowedIPs = { "172.16.0.2/32" } } } } } },
+	outbounds = { { protocol = "freedom" } } }))
+os.execute("xray run -c /tmp/wgserver.json >/dev/null 2>&1 & echo $! > /tmp/wgserver.pid; sleep 1")
+local reg = { public_key = server.public_key, client_id = "AQID", addresses = { "172.16.0.2/32" } }
+local best, ms = warp.scan(api.finded_com("xray"), reg, client.private_key,
+	{ { address = "127.0.0.1", port = 40996 }, { address = "127.0.0.1", port = 40997 } })
+assert(best and best.port == 40997, "no endpoint found")
+print("ok: WARP scan picked the live endpoint, " .. ms .. " ms")
+-- the node exactly as the button stores it
+for k, v in pairs(warp.node_values(reg, client.private_key, best)) do
+	if type(v) == "table" then
+		for _, item in ipairs(v) do os.execute(("uci add_list passwall2.warptest.%s='%s'"):format(k, item)) end
+	else
+		if k == "type" then os.execute("uci set passwall2.warptest=nodes") end
+		os.execute(("uci set passwall2.warptest.%s='%s'"):format(k, v))
+	end
+end
+LUA
+uci set passwall2.warptest=nodes
+lua /tmp/scan.lua
+uci commit passwall2
+probe=$(uci -q get passwall2.@global_other[0].url_test_url || true)
+uci set passwall2.@global_other[0].url_test_url=http://1.1.1.1/
+uci commit passwall2
+result=$(/usr/share/passwall2/test.sh url_test_node warptest)
+kill "$(cat /tmp/wgserver.pid)"
+uci delete passwall2.warptest
+if [ -n "$probe" ]; then uci set passwall2.@global_other[0].url_test_url="$probe"; else uci delete passwall2.@global_other[0].url_test_url; fi
+uci commit passwall2
+case "$result" in
+	301:*|200:*) echo "ok: saved WARP node carries traffic ($result)" ;;
+	*) echo "FAIL: saved WARP node answered '$result'"; exit 1 ;;
+esac
+
 # status page checks: a refusal cannot be produced here, so classify canned curl lines
 cat > /tmp/probe.lua <<'LUA'
 local api = require("luci.passwall2.api")

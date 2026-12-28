@@ -2740,3 +2740,21 @@ msgstr "سرویس‌های تحریمی"
 
 msgid "No answer"
 msgstr "بی‌پاسخ"
+
+msgid "Add WARP"
+msgstr "افزودن WARP"
+
+msgid "Searching for a server..."
+msgstr "در حال پیدا کردن سرور..."
+
+msgid "Create a free Cloudflare WARP account for this router? This accepts the Cloudflare terms of service."
+msgstr "برای این روتر یک حساب رایگان Cloudflare WARP ساخته شود؟ با این کار شرایط استفاده‌ی کلودفلر را می‌پذیری."
+
+msgid "WARP needs the Xray core."
+msgstr "WARP به هسته‌ی Xray نیاز دارد."
+
+msgid "WARP registration failed. Cloudflare may be blocked here."
+msgstr "ثبت‌نام WARP ناموفق بود. شاید کلودفلر اینجا مسدود است."
+
+msgid "No WARP server answered. Try again."
+msgstr "هیچ سرور WARP جواب نداد. دوباره امتحان کن."

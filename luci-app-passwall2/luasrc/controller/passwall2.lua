@@ -84,6 +84,7 @@ function index()
 	entry({"admin", "services", appname, "urltest_node"}, call("urltest_node")).leaf = true
 	entry({"admin", "services", appname, "update_config"}, call("update_config")).leaf = true
 	entry({"admin", "services", appname, "add_node"}, call("add_node")).leaf = true
+	entry({"admin", "services", appname, "add_warp"}, call("add_warp")).leaf = true
 	entry({"admin", "services", appname, "set_node"}, call("set_node")).leaf = true
 	entry({"admin", "services", appname, "copy_node"}, call("copy_node")).leaf = true
 	entry({"admin", "services", appname, "clear_all_nodes"}, call("clear_all_nodes")).leaf = true
@@ -468,6 +469,20 @@ function add_node()
 		uci_save(true, true)
 		http_write_json({result = uid})
 	end
+end
+
+function add_warp()
+	local values, info = require("luci.passwall2.warp").create()
+	if not values then return http_write_json({ error = info }) end
+	local uid = api.gen_random_char()
+	uci:section(c_config, "nodes", uid)
+	local group = http.formvalue("group")
+	if group and group ~= "default" then values.group = group end
+	for k, v in pairs(values) do
+		uci_set(uid, k, v)
+	end
+	uci_save(true, true)
+	http_write_json({ result = uid, endpoint = values.address .. ":" .. values.port, ms = info })
 end
 
 function set_node()
