@@ -312,7 +312,7 @@ end
 
 -- One curl checks them all in parallel, so a small router starts a single process.
 local iran_sites = { "time.ir", "isna.ir", "irna.ir", "varzesh3.com", "aparat.com", "digikala.com",
-	"torob.com", "divar.ir", "snapp.ir", "shaparak.ir" }
+	"torob.com", "divar.ir", "snapp.ir", "shaparak.ir", "soft98.ir", "snappfood.ir" }
 
 function iran_status()
 	local cmd = { 'curl --parallel --connect-timeout 3 -m 6 -sk -I -A "Mozilla/5.0" -w "%{url_effective} %{http_code} %{time_appconnect}\\n"' }
