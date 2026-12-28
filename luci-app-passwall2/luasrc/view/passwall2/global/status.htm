@@ -6,7 +6,7 @@ local api = map.api
 <style>
 	#_passwall2_status_fieldset .status {
 		display: grid;
-		grid-template-columns: repeat(4, minmax(0, 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(11.5rem, 1fr));
 		gap: .75rem;
 	}
 	#_passwall2_status_fieldset .block {
@@ -58,6 +58,12 @@ local api = map.api
 			<div class="block">
 				<img src="<%=resource%>/view/passwall2/img/clock.svg" width="32" height="32" alt="" draggable="false">
 				<div class="status-text" id="status_iran"><%:Iranian Sites%><br /><span id="_iran_status" class="red"><%:Touch Check%></span></div>
+			</div>
+		</div>
+		<div class="check" onclick="check_services(this)">
+			<div class="block">
+				<img src="<%=resource%>/view/passwall2/img/shield.svg" width="32" height="32" alt="" draggable="false">
+				<div class="status-text" id="status_services"><%:Restricted Services%><br /><span id="_services_status" class="red"><%:Touch Check%></span></div>
 			</div>
 		</div>
 		<div class="check" onclick="check_connect('google', 'https://www.google.com/generate_204')">
@@ -117,6 +123,39 @@ local api = map.api
 				s.innerHTML = '<bdi dir="ltr">' + ok.length + '/' + sites.length + ' · ' + fastest + ' ms</bdi>' +
 					failed.map(function (site) { return '<br /><bdi class="red">✗ ' + site.name + '</bdi>'; }).join('');
 				card.title = sites.map(function (site) { return site.name + ': ' + (site.ms == null ? '✗' : site.ms + ' ms'); }).join('\n');
+			});
+		}
+
+		function check_services(card) {
+			var s = document.getElementById('_services_status');
+			var marks = {
+				ok: ['green', '✓', ''],
+				blocked: ['red', '✗', '403'],
+				none: ['red', '✗', '<%:No answer%>'],
+				unclear: ['yellow', '?', ''],
+				reached: ['yellow', '~', '<%:Site reachable only%>']
+			};
+			card.removeAttribute('onclick');
+			s.textContent = '<%:Check...%>';
+			XHR.get('<%=api.url("service_status")%>', null, function (x, data) {
+				card.setAttribute('onclick', 'check_services(this)');
+				var services = data && data.services;
+				if (!services) {
+					s.className = 'red';
+					s.textContent = '<%:Problem detected!%>';
+					return;
+				}
+				var counted = services.filter(function (v) { return !v.reach_only; });
+				var ok = counted.filter(function (v) { return v.state == 'ok'; });
+				s.className = ok.length == counted.length ? 'green' : ok.length ? 'yellow' : 'red';
+				// the server sends fixed names, a number and a checked address and country code
+				s.innerHTML = '<bdi dir="ltr">' + ok.length + '/' + counted.length + (data.loc ? ' · ' + data.loc : '') + '</bdi>' +
+					(data.ip ? '<br /><bdi dir="ltr">' + data.ip + '</bdi>' : '') +
+					services.map(function (v) {
+						var m = marks[v.state];
+						var note = v.state == 'unclear' ? v.code : m[2];
+						return '<br /><span class="' + m[0] + '">' + m[1] + ' <bdi>' + v.name + '</bdi>' + (note ? ' (' + note + ')' : '') + '</span>';
+					}).join('');
 			});
 		}
 

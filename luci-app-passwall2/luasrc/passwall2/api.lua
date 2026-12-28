@@ -2561,3 +2561,22 @@ function reverse_server_config(id)
 		node.reverse_uuid, address, port, public, node.reverse_short_id, host, UrlEncode(node.remarks or "rahgozar"))
 	return (jsonc.stringify(config, true):gsub("\\/", "/")), found, link
 end
+
+-- curl's -w lines of the status page checks: "PROBE <url> <code> <seconds> <redirect>"
+function probe_results(output)
+	local results = {}
+	for url, code, seconds, redirect in output:gmatch("PROBE (%S+) (%d+) ([%d%.]+) ?([^\n]*)") do
+		results[url] = { code = tonumber(code), ms = math.floor(tonumber(seconds) * 1000 + 0.5), redirect = redirect }
+	end
+	return results
+end
+
+-- "ok", "blocked" (refused for this region or network), "none" (no answer) or "unclear"
+function probe_state(service, r)
+	if not r or r.code == 0 then return "none" end
+	if r.code == 403 or r.redirect:find("available-regions", 1, true) then return "blocked" end
+	if r.code == service.code and (not service.redirect or r.redirect:find(service.redirect, 1, true)) then
+		return service.reach_only and "reached" or "ok"
+	end
+	return "unclear"
+end

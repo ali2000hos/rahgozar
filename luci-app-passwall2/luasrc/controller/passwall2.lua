@@ -79,6 +79,7 @@ function index()
 	entry({"admin", "services", appname, "socks_status"}, call("socks_status")).leaf = true
 	entry({"admin", "services", appname, "connect_status"}, call("connect_status")).leaf = true
 	entry({"admin", "services", appname, "iran_status"}, call("iran_status")).leaf = true
+	entry({"admin", "services", appname, "service_status"}, call("service_status")).leaf = true
 	entry({"admin", "services", appname, "ping_node"}, call("ping_node")).leaf = true
 	entry({"admin", "services", appname, "urltest_node"}, call("urltest_node")).leaf = true
 	entry({"admin", "services", appname, "update_config"}, call("update_config")).leaf = true
@@ -310,24 +311,64 @@ function socks_status()
 	http_write_json(e)
 end
 
--- One curl checks them all in parallel, so a small router starts a single process.
+-- One curl checks a whole card in parallel, so a small router starts a single process.
+local probe_options = '--connect-timeout 3 -m 6 -sk -A "Mozilla/5.0" -w "PROBE %{url_effective} %{http_code} %{time_appconnect} %{redirect_url}\\n"'
+
+local function probe_args(targets)
+	local args = {}
+	for _, t in ipairs(targets) do
+		args[#args + 1] = "-o " .. (t.body or "/dev/null") .. " " .. t.url
+	end
+	return table.concat(args, " ")
+end
+
 local iran_sites = { "time.ir", "isna.ir", "irna.ir", "varzesh3.com", "aparat.com", "digikala.com",
 	"torob.com", "divar.ir", "snapp.ir", "shaparak.ir", "soft98.ir", "snappfood.ir" }
 
 function iran_status()
-	local cmd = { 'curl --parallel --connect-timeout 3 -m 6 -sk -I -A "Mozilla/5.0" -w "%{url_effective} %{http_code} %{time_appconnect}\\n"' }
+	local targets = {}
 	for _, site in ipairs(iran_sites) do
-		cmd[#cmd + 1] = "-o /dev/null https://www." .. site
+		targets[#targets + 1] = { name = site, url = "https://www." .. site .. "/" }
 	end
-	local answered = {}
-	for site, code, seconds in luci.sys.exec(table.concat(cmd, " ")):gmatch("https://www%.([%w%.%-]+)%S* (%d+) ([%d%.]+)") do
-		if tonumber(code) ~= 0 then answered[site] = math.floor(tonumber(seconds) * 1000 + 0.5) end
-	end
+	local results = api.probe_results(luci.sys.exec("curl --parallel " .. probe_options .. " -I " .. probe_args(targets)))
 	local sites = {}
-	for _, site in ipairs(iran_sites) do
-		sites[#sites + 1] = { name = site, ms = answered[site] }
+	for _, t in ipairs(targets) do
+		local r = results[t.url]
+		sites[#sites + 1] = { name = t.name, ms = r and r.code ~= 0 and r.ms or nil }
 	end
 	http_write_json({ sites = sites })
+end
+
+-- Each URL answers a request without a key differently when it refuses the region or network.
+-- Claude and Groq are asked with GET, which is what the known refusals were seen on.
+local head_services = {
+	{ name = "AI Studio", url = "https://aistudio.google.com/", code = 302, redirect = "/welcome" },
+	{ name = "Android Developers", url = "https://developer.android.com/", code = 200 },
+}
+local get_services = {
+	{ name = "Claude", url = "https://api.anthropic.com/v1/models", code = 401 },
+	{ name = "Groq", url = "https://api.groq.com/openai/v1/models", code = 401 },
+	-- nothing tells a refused region apart here, so it only counts as reached
+	{ name = "Muse", url = "https://api.meta.ai/v1/models", code = 401, reach_only = true },
+}
+
+function service_status()
+	local trace = { url = "https://api.anthropic.com/cdn-cgi/trace", body = os.tmpname() }
+	local gets = { trace }
+	for _, t in ipairs(get_services) do gets[#gets + 1] = t end
+	local results = api.probe_results(luci.sys.exec("curl --parallel " .. probe_options .. " -I " .. probe_args(head_services) ..
+		" --next " .. probe_options .. " " .. probe_args(gets)))
+	local services = {}
+	for _, list in ipairs({ get_services, head_services }) do
+		for _, t in ipairs(list) do
+			local r = results[t.url]
+			services[#services + 1] = { name = t.name, state = api.probe_state(t, r), code = r and r.code, reach_only = t.reach_only }
+		end
+	end
+	local body = fs.readfile(trace.body) or ""
+	fs.remove(trace.body)
+	-- the answer comes from outside: take only what looks like an address and a country code
+	http_write_json({ services = services, ip = body:match("\nip=([%x%.:]+)\n"), loc = body:match("\nloc=(%u%u)\n") })
 end
 
 function connect_status()

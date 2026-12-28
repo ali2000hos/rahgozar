@@ -136,6 +136,31 @@ for part in "vless://$uuid@ROUTER_IP:8443?" "pbk=$public&" "sid=ab12&" "sni=www.
 done
 ! grep -qF "$private" /tmp/link.txt || { echo "FAIL: tunnel link leaks the private key"; exit 1; }
 echo "ok: tunnel link"
+
+# status page checks: a refusal cannot be produced here, so classify canned curl lines
+cat > /tmp/probe.lua <<'LUA'
+local api = require("luci.passwall2.api")
+local studio = { code = 302, redirect = "/welcome" }
+local r = api.probe_results(table.concat({
+	"PROBE https://a/ 401 0.2 ", "PROBE https://b/ 403 0.1 ", "PROBE https://c/ 000 0.000000 ",
+	"PROBE https://d/ 302 0.1 https://d/welcome", "PROBE https://e/ 302 0.1 https://x/available-regions",
+	"PROBE https://f/ 200 0.1 " }, "\n"))
+local function check(want, service, url)
+	local got = api.probe_state(service, r[url])
+	assert(got == want, url .. ": " .. got .. ", wanted " .. want)
+end
+check("ok", { code = 401 }, "https://a/")
+check("reached", { code = 401, reach_only = true }, "https://a/")
+check("blocked", { code = 401 }, "https://b/")
+check("none", { code = 401 }, "https://c/")
+check("none", { code = 401 }, "https://missing/")
+check("ok", studio, "https://d/")
+check("blocked", studio, "https://e/")
+check("unclear", { code = 401 }, "https://f/")
+assert(r["https://a/"].ms == 200)
+print("ok: status page probes")
+LUA
+lua /tmp/probe.lua
 xray run -c /tmp/portal.json >/tmp/portal.log 2>&1 &
 portal_pid=$!
 sleep 2

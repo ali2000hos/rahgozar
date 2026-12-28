@@ -2734,3 +2734,12 @@ msgstr "متن زیر را کپی کن."
 
 msgid "No public WAN address found: replace ROUTER_IP yourself."
 msgstr "آدرس عمومی روی WAN پیدا نشد: ROUTER_IP را خودت جایگزین کن."
+
+msgid "Restricted Services"
+msgstr "سرویس‌های تحریمی"
+
+msgid "No answer"
+msgstr "بی‌پاسخ"
+
+msgid "Site reachable only"
+msgstr "فقط سایت باز است"
