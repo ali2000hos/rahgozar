@@ -25,9 +25,12 @@ for f in tests/*.sh; do sh -n "$f" || exit 1; done
 sh tests/reverse.sh
 sh tests/e2e.sh
 sh tests/openwrt.sh
+sh tests/dns-tproxy.sh
 ```
 
 The first Docker test parses Lua and checks the generator using Redis. The second runs Xray twice and requests example.com through the bridge. It reads exactly three JSON blocks in [the server guide](docs/reverse-server.md), in order. Update the parser and guide together. The third uses an OpenWrt rootfs and NET_ADMIN. Run only on an isolated development host. Network failures need separate investigation.
+
+The DNS regression test reuses the OpenWrt test image and needs kernel nftables and TPROXY support. Two containers on an internal Docker network simulate a LAN client and router. Distinct local DNS answers verify the fw4 and Xray paths. The test also checks socket ownership, non-DNS UDP and cleanup.
 
 For manual UI review run `UI_PORT=18089 sh tests/openwrt.sh --ui`. Use the printed loopback address and disposable login documented in the script. Remove the named test container using the command printed at exit. Never run openwrt-inside.sh directly on a router.
 

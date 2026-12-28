@@ -705,6 +705,19 @@ set_tproxy_sysctl() {
 	done
 }
 
+# fw4 can redirect external DNS to dnsmasq at dstnat. If TPROXY claims the
+# packet first, Xray can bind the translated LAN address:53 for UDP replies.
+# Defer only IPv4 DNS until after dstnat. A PSW2_ chain is removed on stop.
+add_udp4_prerouting() {
+	nft -f - <<-EOF
+	add chain $NFTABLE_NAME PSW2_DNS_AFTER_NAT { type filter hook prerouting priority dstnat + 1; policy accept; }
+	flush chain $NFTABLE_NAME PSW2_DNS_AFTER_NAT
+	add rule $NFTABLE_NAME PSW2_DNS_AFTER_NAT ct status dnat return
+	add rule $NFTABLE_NAME PSW2_DNS_AFTER_NAT ip daddr != @$NFTSET_DIRECT udp dport 53 counter jump PSW2_MANGLE
+	add rule $NFTABLE_NAME mangle_prerouting ip daddr != @$NFTSET_DIRECT udp dport != 53 counter jump PSW2_MANGLE
+	EOF
+}
+
 add_firewall_rule() {
 	log_i18n 0 "Starting to load %s firewall rules..." "nftables"
 	gen_nft_tables
@@ -809,7 +822,7 @@ add_firewall_rule() {
 	# Only TCP, UDP Invalid.
 	nft "add rule $NFTABLE_NAME mangle_prerouting meta nfproto ipv4 meta l4proto tcp socket transparent 1 mark set ${FWMARK} counter accept comment PSW2_SOCKET"
 
-	nft "add rule $NFTABLE_NAME mangle_prerouting ip daddr != @$NFTSET_DIRECT ip protocol udp counter jump PSW2_MANGLE"
+	add_udp4_prerouting || return 1
 	[ -n "${is_tproxy}" ] && nft "add rule $NFTABLE_NAME mangle_prerouting ip daddr != @$NFTSET_DIRECT ip protocol tcp counter jump PSW2_MANGLE"
 
 	#ipv4 tcp redirect mode
@@ -1002,7 +1015,7 @@ gen_include() {
 
 start() {
 	[ "$ENABLED_DEFAULT_ACL" == 0 -a "$ENABLED_ACLS" == 0 ] && return
-	add_firewall_rule
+	add_firewall_rule || return 1
 	gen_include
 }
 
