@@ -1,15 +1,17 @@
 #!/bin/sh
-# Syntax-checks the changed Lua files and unit-tests gen_reverse() with the Lua 5.1
+# Syntax-checks all tracked and new Lua files and unit-tests gen_reverse() with the Lua 5.1
 # inside a local Redis image (no Lua install needed). Run from the repo root.
 set -eu
 src=luci-app-passwall2/luasrc
 c=rahgozar-lua-$$
 docker run -d --rm --name "$c" redis:alpine >/dev/null
-trap 'docker stop "$c" >/dev/null' EXIT
+unit=$(mktemp)
+trap 'rm -f "$unit"; docker stop "$c" >/dev/null' EXIT
 until docker exec "$c" redis-cli ping >/dev/null 2>&1; do sleep 0.2; done
 
-for f in $(git ls-files -m -o --exclude-standard "$src/*.lua"; git diff --name-only upstream/main -- "$src/*.lua"); do
-	out=$(docker exec -i "$c" redis-cli -x SCRIPT LOAD < "$f")
+git ls-files -co --exclude-standard "$src/*.lua" | while IFS= read -r f; do
+ [ -f "$f" ] || continue
+	out=$(sed '1{/^#!/d;}' "$f" | docker exec -i "$c" redis-cli -x SCRIPT LOAD)
 	case $out in *ERR*) echo "FAIL syntax $f: $out"; exit 1 ;; esac
 	echo "syntax ok: $f"
 done
@@ -40,6 +42,6 @@ assert(gen_reverse(node) == "blackhole")
 assert(#inbounds == 2)
 return "PASS"
 LUA
-} > "${TMPDIR:-/tmp}/reverse_unit.lua"
-out=$(docker exec -i "$c" sh -c 'cat >/tmp/t.lua; redis-cli --eval /tmp/t.lua' < "${TMPDIR:-/tmp}/reverse_unit.lua" 2>&1) || true
+} > "$unit"
+out=$(docker exec -i "$c" sh -c 'cat >/tmp/t.lua; redis-cli --eval /tmp/t.lua' < "$unit" 2>&1) || true
 echo "unit: $out"; [ "$out" = PASS ]

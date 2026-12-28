@@ -1,0 +1,14 @@
+name: Rahgozar checks
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: for f in tests/*.sh; do sh -n "$f" || exit 1; done
+      - run: sh tests/reverse.sh

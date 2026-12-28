@@ -1,232 +1,36 @@
-> **Branding and derivative projects**: You may use, modify, and distribute PassWall2 under the GPLv3. If you maintain and publish a substantially modified version as an independent project, use a distinct name and branding so users can tell it apart from official releases. For support with third-party versions, contact their maintainers. See [BRANDING.md](BRANDING.md).
+![Rahgozar — Xray reverse proxy for OpenWrt](docs/assets/rahgozar.svg)
 
-# PassWall2
+# رهگذر | Rahgozar
 
-[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
-[![OpenWrt](https://img.shields.io/badge/OpenWrt-21.02%2B-blue)](https://openwrt.org/)
-[![LuCI](https://img.shields.io/badge/LuCI-17.01%2B-green)](https://github.com/openwrt/luci)
+**نسخهٔ آزمایشی** · [نصب و بازگشت](docs/install.md) · [تنظیم سرور](docs/reverse-server.md) · [عیب‌یابی](docs/operations.md) · [توسعه](AGENTS.md) · [انتشار](RELEASE.md)
 
-PassWall2 is a powerful LuCI web interface application for OpenWrt that provides advanced proxy functionality. It's a comprehensive solution for network traffic management, proxy services, and access control on OpenWrt-based routers.
+رهگذر یک رابط LuCI برای OpenWrt است. با انتخاب گره «پراکسی معکوس»، همان Xray روتر نقش Portal را می‌گیرد. سرور Bridge اتصال را به روتر آغاز می‌کند و ترافیک انتخاب‌شدهٔ دستگاه‌ها از سرور خارج می‌شود. برای این کار به اجرای Xray دوم روی روتر نیازی نیست.
 
-## 🛠️ Installation
+**قبل از نصب** مطمئن شوید سرور می‌تواند به پورت TCP روتر برسد. سرویس برای پورت تونل روی WAN قانون ورودی می‌سازد. اگر پشت CGNAT هستید و مسیر ورودی ندارید، ابتدا مشکل دسترسی را حل کنید. برای این اتصال نیازی به باز کردن LuCI یا SSH روی اینترنت ندارید.
 
-### ⚠️ Pre-installation
+| بخش | وضعیت |
+| --- | --- |
+| روتر | مسیر نصب APK برای OpenWrt 25.12.7 مستند شده است |
+| هسته | Xray 26.12.22 یا جدیدتر با پشتیبانی VLESS Reverse در هر دو سمت |
+| رابط | فارسی و انگلیسی، کپی لینک یا تنظیم سرور، نمایش اتصال و آزمون مسیر |
+| محدودیت | گره اصلی یا مقصد Shunt در نمونهٔ سراسری، بدون پشتیبانی از ACL مستقل و SOCKS جداگانه |
 
-```bash
-# find it in releases,base of your router Arch
-```
-**Visit [GitHub Releases](https://github.com/Openwrt-Passwall/openwrt-passwall2/releases/latest) to download the correct package for your system.**
+## شروع کار
 
-Choose the package format based on your **router's OpenWrt package manager**:
+۱. از تنظیمات پشتیبان بگیرید و [بسته‌های رهگذر](docs/install.md) را از سورس بسازید. به‌روزرسانی خود برنامه از داخل PassWall2 می‌تواند تغییرات رهگذر را بازنویسی کند.
 
-### For OpenWrt with OPKG 
+۲. گره Xray از نوع Reverse بسازید. تنظیمات را طبق [راهنمای Bridge](docs/reverse-server.md) به سرور منتقل کنید. لینک تونل را مثل رمز عبور نگه دارید.
 
-1. **Download the IPK package** from the releases page  
-   Look for `luci-app-passwall2_{VERSION}_all.ipk` in the Assets section.  
-   > **Note:** If you need localization (Chinese/Persian), download the corresponding language package as well (e.g., `luci-i18n-passwall2-zh-cn...` or `...-fa...`).
+۳. گره را فعال کنید و از یک دستگاه LAN مسیر خروجی را بررسی کنید. کارت Core فقط اتصال تونل را نشان می‌دهد.
 
-2. **Upload to your router** (via SCP, LuCI upload, or wget):
-   ```bash
-   # Replace {VERSION} with the actual version (e.g., 26.2.5-1)
-   wget https://github.com/Openwrt-Passwall/openwrt-passwall2/releases/download/{VERSION}/luci-app-passwall2_{VERSION}_all.ipk
-   ```
+![کارت‌های وضعیت LuCI در محیط آزمایش با هسته خاموش](docs/assets/luci.png)
 
-3. **Install:**
-   ```bash
-   opkg update
-   opkg install luci-app-passwall2_*.ipk
-   ```
-   
-   > If installation fails due to missing dependencies (e.g., `xray-core`), you need to add the PassWall packages feed to `/etc/opkg/customfeeds.conf`.
+*محیط آزمایشی LuCI با هستهٔ خاموش. کارت‌ها وضعیت سایت‌های ایرانی، سرویس‌های محدودشده، گوگل و گیت‌هاب را جداگانه نشان می‌دهند.*
 
-### For OpenWrt with APK 
+## English overview
 
-1. **Download the APK package** from the releases page  
-   Look for `luci-app-passwall2_{VERSION}_all.apk` in the Assets section.
-   > **Note:** If you need localization (Chinese/Persian), download the corresponding language package as well (e.g., `luci-i18n-passwall2-zh-cn...` or `...-fa...`).
+Rahgozar is an experimental OpenWrt LuCI client. A remote Xray bridge connects to the router’s WAN listener. Selected LAN traffic exits through the bridge. Start with the [operator guide](docs/operations.md#english-quick-start). The APK retains the PassWall2 package name and replaces an existing installation. Hardware validation of WAN ingress, LAN forwarding, UDP and TProxy is pending.
 
-2. **Upload to your router** (via SCP, LuCI upload, or wget):
-   ```bash
-   # Replace {VERSION} with the actual version (e.g., 26.2.5-1)
-   wget https://github.com/Openwrt-Passwall/openwrt-passwall2/releases/download/{VERSION}/luci-app-passwall2_{VERSION}_all.apk
-   ```
+Independently maintained by [ali2000hos](https://github.com/ali2000hos). Based on [PassWall2](https://github.com/Openwrt-Passwall/openwrt-passwall2) at `c3e93431`. No affiliation with the upstream project or 3X-UI. Report fork-specific problems in this repository with sanitized logs.
 
-3. **Install:**
-   ```bash
-   apk add --allow-untrusted luci-app-passwall2_*.apk
-   ```
-   
-   > ⚠️ **Security Note:** `--allow-untrusted` bypasses package signature verification. 
-
-> **How to check your package manager:** Run `opkg --version` or `apk --version` to see which one your router uses.
-
-### Restart LuCI
-```bash
-/etc/init.d/rpcd restart
-```
-
-### 🧩 Add PassWall2 APK repository (recommended)
-**Instead of installing .apk packages manually**, you can add the PassWall2 APK repository and signing key to enable installation and updates via apk.
-
-1. Add repository signing key
-
-```bash
-wget -O passwall.pub https://sourceforge.net/projects/openwrt-passwall-build/files/apk.pub
-mv passwall.pub /etc/apk/keys/
-```
-
-2. Add PassWall2 repositories
-
-```bash
-. /etc/openwrt_release
-
-release="${DISTRIB_RELEASE%.*}"
-arch="$DISTRIB_ARCH"
-
-wget -O /etc/apk/keys/passwall.pub \
-  https://sourceforge.net/projects/openwrt-passwall-build/files/apk.pub
-
-cat >> /etc/apk/repositories.d/customfeeds.list <<EOF
-https://sourceforge.net/projects/openwrt-passwall-build/files/releases/packages-${release}/${arch}/passwall_packages/packages.adb
-https://sourceforge.net/projects/openwrt-passwall-build/files/releases/packages-${release}/${arch}/passwall_luci/packages.adb
-https://sourceforge.net/projects/openwrt-passwall-build/files/releases/packages-${release}/${arch}/passwall2/packages.adb
-EOF
-```
-
-3. Update package index
-
-```bash
-apk update
-```
-
-4. Install optional dependency packages (depending on your configuration) and PassWall2 from repository
-
-```bash
-apk add tcping geoview # add other dependencies
-
-apk add luci-app-passwall2
-```
-
-5. Restart LuCI
-
-```bash
-/etc/init.d/rpcd restart
-```
-
-
-## 📋 System Requirements
-
-### OpenWrt Version
-- OpenWrt 21.02 or later
-- LuCI 17.01 or later
-
-### Hardware Requirements
-- **Minimum 256MB RAM**
-- Sufficient storage for packages (varies by protocol selection)
-
-### Core Dependencies
-The following packages should be resolved automatically by the package manager (if available in your feeds):
-
-- `coreutils`, `coreutils-base64`, `coreutils-nohup`
-- `curl`, `ip-full`, `libuci-lua`, `lua`, `luci-compat`, `luci-lib-jsonc`
-- `resolveip`, `tcping`, `unzip`
-- `geoview`, `v2ray-geoip`, `v2ray-geosite` (geo-routing data)
-
-> **Note:** Actual dependencies may vary based on selected features and your OpenWrt build. Ensure you have the necessary feeds configured.
-
-### Optional Protocol Packages
-Selected during installation based on your needs:
-- Xray
-- Sing-Box
-- Shadowsocks-Rust
-- ShadowsocksR
-- HAProxy
-
-## 🚀 Features
-
-### Multi-Protocol Support
-- **Xray** (HTTP, Socks, Shadowsocks, VMess, VLESS, Trojan, Hysteria2, WireGuard)
-- **Sing-Box** (HTTP, Socks, SSH, Shadowsocks, VMess, VLESS, Trojan, TUIC, Hysteria, Hysteria2, WireGuard, AnyTLS)
-- **Shadowsocks-Rust**
-- **ShadowsocksR** legacy support
-- **HAProxy** The Reliable, High Performance TCP/HTTP Load Balancer
-
-### Traffic Management
-- **Load Balancing**: Distribute traffic across multiple nodes
-- **Smart Routing**: Domain-based and geo-based routing rules
-- **DNS Control**: Advanced DNS filtering and DoH/DoT support
-- **Transparent Proxy**: Seamless network-wide proxy
-
-### Node Management
-- **Subscription Support**: Import nodes from subscription URLs
-- **Node Testing**: Built-in latency and connectivity testing
-- **Failover Support**: Automatic failover to backup nodes
-- **QR Code**: Generate and scan QR codes for node sharing
-
-### Access Control
-- **Per-Device Rules**: Configure proxy settings per device
-- **Domain/IP Filtering**: Whitelist/blacklist support
-- **Time-based Rules**: Schedule proxy usage
-
-## ⚙️ Configuration
-
-### Basic Setup
-
-1. **Access LuCI Interface:**
-   - Navigate to `Services` → `PassWall2`
-
-2. **Add Your First Node:**
-   - Go to `Node List` → `Add Node`
-   - Select protocol and fill in server details
-
-3. **Configure Basic Settings:**
-   - Select your default node
-   - Configure DNS settings
-   - Enable transparent proxy
-
-4. **Apply Configuration:**
-   - Click `Save & Apply`
-
-## 🌐 Language Support
-
-PassWall2 supports multiple languages:
-- 🇨🇳 Chinese (Simplified/Traditional)
-- 🇮🇷 Persian (فارسی)
-
-Language files are organized in `luci-app-passwall2/po/` subdirectories.
-
-## 🔧 Troubleshooting
-
-### Common Issues
-
-**Service Won't Start**
-```bash
-logread | grep passwall2
-```
-Check system logs, verify node configuration, and ensure required packages are installed.
-
-**DNS Issues**
-- Disable built-in DNS in browsers (Chrome: Settings → Privacy → Security → Disable "Use secure DNS")
-- Clear DNS cache after reboot: `ipconfig /flushdns` (Windows) or toggle airplane mode (mobile)
-
-**Connection Problems**
-- Test node connectivity
-- Check firewall rules
-- Verify transparent proxy settings
-
-### Debug Mode
-
-Enable debug logging in `Other Settings` and check:
-- Main log: `/tmp/log/passwall2.log`
-- Server log: `/tmp/log/passwall2_server.log`
-
-## 📄 License
-
-This project is licensed under the GNU General Public License v3.0 - see the [LICENSE](LICENSE) file for details.
-
-**Note**: This software is intended for legal use only. Users are responsible for complying with all applicable laws and regulations in their jurisdiction.
-
----
-
-## Stargazers over time
-[![Stargazers over time](https://starchart.cc/Openwrt-Passwall/openwrt-passwall2.svg?variant=adaptive)](https://starchart.cc/Openwrt-Passwall/openwrt-passwall2)
+[GPL-3.0](LICENSE) · [Upstream branding notice](BRANDING.md) · [Security](SECURITY.md)

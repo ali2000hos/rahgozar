@@ -2,7 +2,7 @@
 # Runs the real PassWall2 code inside an OpenWrt root filesystem: full gen_config, the tunnel
 # with that output, and the firewall functions from app.sh. Run from the repo root.
 #   sh tests/openwrt.sh          run all checks and clean up
-#   sh tests/openwrt.sh --ui     same, then leave LuCI on http://127.0.0.1:18081 (root / rahgozar-test)
+#   sh tests/openwrt.sh --ui     same, then leave LuCI on http://127.0.0.1:${UI_PORT:-18081} (root / rahgozar-test)
 #   PKGS=<dir> sh tests/openwrt.sh   test on OpenWrt 25.12 by installing the built packages with apk
 #                                    (<dir>: our two luci apks plus the unpacked upstream dependency zip)
 set -eu
@@ -13,7 +13,7 @@ release=24.10.4
 if [ -n "${PKGS:-}" ]; then release=25.12.7 base=openwrt/rootfs:armsr-armv8-25.12.7 image=rahgozar-owrt:apk; fi
 xray=ghcr.io/xtls/xray-core:26.12.22
 [ "$(uname -m)" = arm64 ] || { platform=linux/amd64; base=openwrt/rootfs:x86-64-$release; }
-n=rahgozar-owrt
+n=rahgozar-owrt-$$
 
 if ! docker image inspect "$image" >/dev/null 2>&1; then
 	deps="luci luci-compat luci-lua-runtime lua luci-lib-jsonc libuci-lua luci-lib-nixio curl coreutils-nohup ucode-mod-fs"
@@ -26,11 +26,10 @@ if ! docker image inspect "$image" >/dev/null 2>&1; then
 fi
 
 tmp=$(mktemp -d)
-docker rm -f "$n" >/dev/null 2>&1 || true
 cleanup() { [ -n "${keep:-}" ] || docker rm -f "$n" >/dev/null 2>&1 || true; rm -rf "$tmp"; }
 trap cleanup EXIT
 
-docker run -d --platform "$platform" --name "$n" --cap-add NET_ADMIN -p 127.0.0.1:18081:80 "$image" /bin/sh -c 'while :; do sleep 3600; done' >/dev/null
+docker run -d --platform "$platform" --name "$n" --cap-add NET_ADMIN -p 127.0.0.1:${UI_PORT:-18081}:80 "$image" /bin/sh -c 'while :; do sleep 3600; done' >/dev/null
 
 app=luci-app-passwall2
 if [ -n "${PKGS:-}" ]; then
@@ -62,5 +61,5 @@ PORTAL_DIR="$tmp" PROBE_IMAGE="$image" PROBE_PLATFORM="$platform" sh tests/e2e.s
 if [ "${1:-}" = --ui ]; then
 	keep=1
 	docker exec "$n" /bin/sh /root/inside.sh ui
-	echo "LuCI: http://127.0.0.1:18081/cgi-bin/luci/admin/services/passwall2  (stop with: docker rm -f $n)"
+	echo "LuCI: http://127.0.0.1:${UI_PORT:-18081}/cgi-bin/luci/admin/services/passwall2  (stop with: docker rm -f $n)"
 fi

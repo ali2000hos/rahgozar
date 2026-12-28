@@ -34,6 +34,6 @@ rm -rf bin/packages/*/passwall
 make package/feeds/passwall/luci-app-passwall2/{clean,compile} NO_DEPS=1 -j1 >/tmp/build.log 2>&1 || { tail -30 /tmp/build.log; exit 1; }
 rm -rf /tmp/out && mkdir /tmp/out && cp bin/packages/*/passwall/*.apk /tmp/out/
 '
-rm -rf dist
-docker cp "$n:/tmp/out" dist
+mkdir -p dist
+docker cp "$n:/tmp/out/." dist/
 ls -l dist

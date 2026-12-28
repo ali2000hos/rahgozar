@@ -1,1 +1,8 @@
 dist/
+
+.DS_Store
+*.apk
+*.ipk
+.env
+.env.*
+*.log
