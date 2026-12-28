@@ -1093,9 +1093,9 @@ function delete_select_shunt_rules()
 end
 
 function reverse_server_config()
-	local config, address_found = api.reverse_server_config(http.formvalue("id"))
+	local config, address_found, link = api.reverse_server_config(http.formvalue("id"))
 	if config then
-		http_write_json_ok({ config = config, address_found = address_found })
+		http_write_json_ok({ config = config, address_found = address_found, link = link })
 	else
 		http_write_json_error()
 	end

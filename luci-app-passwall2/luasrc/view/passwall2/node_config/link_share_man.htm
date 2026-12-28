@@ -2203,17 +2203,22 @@ local current_node = map:get(section)
 		<% if current_node.protocol ~= "_reverse" then -%>
 		<input id="exportConfigFileBtn" type="button" class="btn cbi-button cbi-button-apply" value='<%:Export Config File%>' onclick="return exportConfigFile(this, '<%=self.value%>')" />
 		<% else -%>
-		<input type="button" class="btn cbi-button cbi-button-apply" value='<%:Copy server config%>' onclick="return copyServerConfig('<%=self.value%>')" />
+		<input type="button" class="btn cbi-button cbi-button-apply" value='<%:Copy tunnel link%>' onclick="return copyServerConfig('<%=self.value%>', 'link')" />
+		<input type="button" class="btn cbi-button" value='<%:Copy server config%>' onclick="return copyServerConfig('<%=self.value%>', 'config')" />
 		<% end -%>
 	</div>
 	<% if current_node.protocol == "_reverse" then -%>
 	<div id="server_config_box" style="display:none;padding:5px 0">
-		<div class="cbi-value-description" style="white-space:normal;line-height:1.5"><%:Merge this into the remote server's Xray config, do not replace it: add the outbounds after the existing ones and put the routing rule first. Keep it secret: whoever has it can receive this router's traffic.%></div>
+		<div id="server_config_help" class="cbi-value-description" style="white-space:normal;line-height:1.5"></div>
 		<div id="server_config_note" style="color:#fb6340"></div>
-		<textarea id="server_config" readonly rows="16" dir="ltr" style="width:100%;font-family:monospace"></textarea>
+		<textarea id="server_config" readonly dir="ltr" style="width:100%;font-family:monospace"></textarea>
 	</div>
 	<script type="text/javascript">//<![CDATA[
-		function copyServerConfig(id) {
+		function copyServerConfig(id, kind) {
+			var help = {
+				link: '<%:In 3x-ui: Xray settings, Reverse tab, add a bridge and paste this link. Keep it secret: whoever has it can receive the traffic of this router.%>',
+				config: '<%:Merge this into the remote server Xray config, do not replace it: add the outbounds after the existing ones and put the routing rule first. Keep it secret: whoever has it can receive the traffic of this router.%>'
+			};
 			XHR.get('<%=api.url("reverse_server_config")%>', { id: id }, function (x, data) {
 				var note = document.getElementById("server_config_note");
 				var text = document.getElementById("server_config");
@@ -2223,7 +2228,9 @@ local current_node = map:get(section)
 					note.textContent = '<%:Save the node first, then try again.%>';
 					return;
 				}
-				text.value = data.data.config;
+				document.getElementById("server_config_help").textContent = help[kind];
+				text.rows = kind == "link" ? 4 : 16;
+				text.value = data.data[kind];
 				text.select();
 				var copied = document.execCommand("copy");
 				note.textContent = (copied ? '<%:Copied.%> ' : '<%:Copy the text below.%> ') +

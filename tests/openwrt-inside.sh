@@ -129,6 +129,13 @@ grep -q "$public" /tmp/server.json || { echo "FAIL: server config lacks the publ
 ! grep -qF "$private" /tmp/server.json || { echo "FAIL: server config leaks the private key"; exit 1; }
 grep -q '<ROUTER_IP>' /tmp/server.json || { echo "FAIL: a private address was filled in"; exit 1; }
 sed 's/<ROUTER_IP>/127.0.0.1/' /tmp/server.json > /tmp/bridge.json
+# the "Copy tunnel link" button: the same connection as one vless:// line for a panel
+lua -e 'io.write((select(3, require("luci.passwall2.api").reverse_server_config("rev"))))' > /tmp/link.txt
+for part in "vless://$uuid@ROUTER_IP:8443?" "pbk=$public&" "sid=ab12&" "sni=www.microsoft.com&" "flow=xtls-rprx-vision&" "security=reality&"; do
+	grep -qF "$part" /tmp/link.txt || { echo "FAIL: tunnel link lacks $part"; exit 1; }
+done
+! grep -qF "$private" /tmp/link.txt || { echo "FAIL: tunnel link leaks the private key"; exit 1; }
+echo "ok: tunnel link"
 xray run -c /tmp/portal.json >/tmp/portal.log 2>&1 &
 portal_pid=$!
 sleep 2

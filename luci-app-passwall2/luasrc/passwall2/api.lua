@@ -578,6 +578,11 @@ function is_special_node(e)
 	return is_normal_node(e) == false
 end
 
+local special_protocol_names = { _balancing = "Balancing", _shunt = "Shunt", _iface = "Interface", _urltest = "URLTest", _reverse = "Reverse Proxy", _custom = "JSON" }
+function special_protocol_name(protocol)
+	return i18n.translate(special_protocol_names[protocol] or protocol)
+end
+
 function is_ip(val)
 	val = trim(val):lower()
 	local str = val:match("%[(.-)%]") or val
@@ -673,7 +678,7 @@ function get_node_name(node_id)
 			if e.protocol and (e.protocol == "_balancing" or e.protocol == "_shunt" or e.protocol == "_iface" or e.protocol == "_custom" or e.protocol == "_reverse") then
 				local type_name = e.type
 				if e.type == "sing-box" then type_name = "Sing-Box" end
-				local protocol = e.protocol == "_custom" and "JSON" or i18n.translatef(e.protocol)
+				local protocol = special_protocol_name(e.protocol)
 				local remark = "%s：[%s] " % {type_name .. " " .. protocol, e.remarks}
 				return remark
 			end
@@ -721,7 +726,7 @@ function get_valid_nodes()
 				return
 			end
 			if e.protocol and (e.protocol == "_balancing" or e.protocol == "_shunt" or e.protocol == "_iface" or e.protocol == "_urltest" or e.protocol == "_reverse") then
-				e["remark"] = trim("%s：[%s]" % {type_name .. " " .. i18n.translatef(e.protocol), e.remarks})
+				e["remark"] = trim("%s：[%s]" % {type_name .. " " .. special_protocol_name(e.protocol), e.remarks})
 				e["node_type"] = "special"
 				if not e.group or e.group == "" then
 					default_nodes[#default_nodes + 1] = e
@@ -829,7 +834,7 @@ function get_node_remarks(n)
 		local type_name = n.type
 		if n.type == "sing-box" then type_name = "Sing-Box" end
 		if n.protocol and (n.protocol == "_balancing" or n.protocol == "_shunt" or n.protocol == "_iface" or n.protocol == "_urltest" or n.protocol == "_reverse") then
-			remarks = trim("%s：[%s]" % {type_name .. " " .. i18n.translatef(n.protocol), n.remarks})
+			remarks = trim("%s：[%s]" % {type_name .. " " .. special_protocol_name(n.protocol), n.remarks})
 		else
 			if (n.type == "sing-box" or n.type == "Xray") and n.protocol then
 				local protocol = n.protocol
@@ -2520,8 +2525,9 @@ local function is_public_ipv4(ip)
 		and not (a == 172 and b >= 16 and b <= 31) and not (a == 192 and b == 168)
 end
 
--- Xray config for the remote server (bridge) of a saved reverse node, same as docs/reverse-server.md.
--- Returns the JSON and whether the router address could be filled in.
+-- Settings for the remote server (bridge) of a saved reverse node, see docs/reverse-server.md.
+-- Returns the Xray JSON, whether the router address could be filled in, and the same connection
+-- as a vless:// link for panels that build the bridge from a link.
 function reverse_server_config(id)
 	local node = uci:get_all(c_config, id or "")
 	if not node or node.protocol ~= "_reverse" or (node.reverse_private_key or "") == "" then return end
@@ -2530,6 +2536,7 @@ function reverse_server_config(id)
 	if not (port and host and public and node.reverse_uuid and node.reverse_short_id) then return end
 	local address = sys.exec(". /usr/share/passwall2/utils.sh; . /lib/functions/network.sh; get_wan_ips ip4 2>/dev/null"):match("%S+")
 	local found = address ~= nil and is_public_ipv4(address)
+	address = found and address or "ROUTER_IP"
 	local config = {
 		outbounds = {
 			{
@@ -2550,5 +2557,7 @@ function reverse_server_config(id)
 		},
 		routing = { rules = { { type = "field", inboundTag = { "from-router" }, outboundTag = "exit" } } }
 	}
-	return (jsonc.stringify(config, true):gsub("\\/", "/")), found
+	local link = string.format("vless://%s@%s:%d?type=tcp&encryption=none&flow=xtls-rprx-vision&security=reality&pbk=%s&sid=%s&sni=%s&fp=chrome#%s",
+		node.reverse_uuid, address, port, public, node.reverse_short_id, host, UrlEncode(node.remarks or "rahgozar"))
+	return (jsonc.stringify(config, true):gsub("\\/", "/")), found, link
 end
