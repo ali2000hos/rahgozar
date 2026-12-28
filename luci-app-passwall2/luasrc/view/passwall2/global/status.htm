@@ -54,10 +54,10 @@ local api = map.api
 				<div class="status-text" id="status_node">Core<br /><span class="red"><%:NOT RUNNING%></span></div>
 			</div>
 		</div>
-		<div class="check" onclick="check_connect('timeir', 'https://www.time.ir')">
+		<div class="check" onclick="check_iran(this)">
 			<div class="block">
 				<img src="<%=resource%>/view/passwall2/img/clock.svg" width="32" height="32" alt="" draggable="false">
-				<div class="status-text" id="status_timeir"><%:Time.ir Connection%><br /><span id="_timeir_status" class="red"><%:Touch Check%></span></div>
+				<div class="status-text" id="status_iran"><%:Iranian Sites%><br /><span id="_iran_status" class="red"><%:Touch Check%></span></div>
 			</div>
 		</div>
 		<div class="check" onclick="check_connect('google', 'https://www.google.com/generate_204')">
@@ -96,6 +96,29 @@ local api = map.api
 					}
 				}
 			});
+
+		function check_iran(card) {
+			var s = document.getElementById('_iran_status');
+			card.removeAttribute('onclick');
+			s.textContent = '<%:Check...%>';
+			XHR.get('<%=api.url("iran_status")%>', null, function (x, data) {
+				card.setAttribute('onclick', 'check_iran(this)');
+				var sites = data && data.sites || [];
+				var ok = sites.filter(function (site) { return site.ms != null; });
+				if (!ok.length) {
+					s.className = 'red';
+					s.textContent = '<%:Problem detected!%>';
+					return;
+				}
+				var failed = sites.filter(function (site) { return site.ms == null; });
+				var fastest = Math.min.apply(null, ok.map(function (site) { return site.ms; }));
+				s.className = failed.length ? 'yellow' : 'green';
+				// names and numbers come from the fixed server list, never from the sites
+				s.innerHTML = '<bdi dir="ltr">' + ok.length + '/' + sites.length + ' · ' + fastest + ' ms</bdi>' +
+					failed.map(function (site) { return '<br /><bdi class="red">✗ ' + site.name + '</bdi>'; }).join('');
+				card.title = sites.map(function (site) { return site.name + ': ' + (site.ms == null ? '✗' : site.ms + ' ms'); }).join('\n');
+			});
+		}
 
 		function check_connect(type, url) {
 			var s = document.getElementById('_' + type + '_status');

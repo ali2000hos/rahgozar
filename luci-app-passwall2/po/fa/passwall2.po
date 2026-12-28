@@ -55,8 +55,8 @@ msgstr "پیکربندی گره"
 msgid "Running Status"
 msgstr "وضعیت اجرا"
 
-msgid "Time.ir Connection"
-msgstr "اتصال time.ir"
+msgid "Iranian Sites"
+msgstr "سایت‌های ایرانی"
 
 msgid "Google Connection"
 msgstr "اتصال گوگل"

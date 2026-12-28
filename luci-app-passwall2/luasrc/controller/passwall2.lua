@@ -78,6 +78,7 @@ function index()
 	entry({"admin", "services", appname, "haproxy_status"}, call("haproxy_status")).leaf = true
 	entry({"admin", "services", appname, "socks_status"}, call("socks_status")).leaf = true
 	entry({"admin", "services", appname, "connect_status"}, call("connect_status")).leaf = true
+	entry({"admin", "services", appname, "iran_status"}, call("iran_status")).leaf = true
 	entry({"admin", "services", appname, "ping_node"}, call("ping_node")).leaf = true
 	entry({"admin", "services", appname, "urltest_node"}, call("urltest_node")).leaf = true
 	entry({"admin", "services", appname, "update_config"}, call("update_config")).leaf = true
@@ -307,6 +308,26 @@ function socks_status()
 		e.http_status = luci.sys.call(string.format("pgrep -af '%s/[b]in/' | grep -v -E 'acl/|acl_' | grep %s | grep -E '\\+http|_http' > /dev/null", appname, util.shellquote(id or ""))) == 0
 	end
 	http_write_json(e)
+end
+
+-- One curl checks them all in parallel, so a small router starts a single process.
+local iran_sites = { "time.ir", "isna.ir", "irna.ir", "varzesh3.com", "aparat.com", "digikala.com",
+	"torob.com", "divar.ir", "snapp.ir", "shaparak.ir" }
+
+function iran_status()
+	local cmd = { 'curl --parallel --connect-timeout 3 -m 6 -sk -I -A "Mozilla/5.0" -w "%{url_effective} %{http_code} %{time_appconnect}\\n"' }
+	for _, site in ipairs(iran_sites) do
+		cmd[#cmd + 1] = "-o /dev/null https://www." .. site
+	end
+	local answered = {}
+	for site, code, seconds in luci.sys.exec(table.concat(cmd, " ")):gmatch("https://www%.([%w%.%-]+)%S* (%d+) ([%d%.]+)") do
+		if tonumber(code) ~= 0 then answered[site] = math.floor(tonumber(seconds) * 1000 + 0.5) end
+	end
+	local sites = {}
+	for _, site in ipairs(iran_sites) do
+		sites[#sites + 1] = { name = site, ms = answered[site] }
+	end
+	http_write_json({ sites = sites })
 end
 
 function connect_status()
