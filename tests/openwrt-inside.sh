@@ -152,6 +152,7 @@ end
 check("ok", { code = 401 }, "https://a/")
 check("reached", { code = 401, reach_only = true }, "https://a/")
 check("blocked", { code = 401 }, "https://b/")
+check("unclear", { code = 401, reach_only = true }, "https://b/")
 check("none", { code = 401 }, "https://c/")
 check("none", { code = 401 }, "https://missing/")
 check("ok", studio, "https://d/")

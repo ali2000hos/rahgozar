@@ -2574,7 +2574,8 @@ end
 -- "ok", "blocked" (refused for this region or network), "none" (no answer) or "unclear"
 function probe_state(service, r)
 	if not r or r.code == 0 then return "none" end
-	if r.code == 403 or r.redirect:find("available-regions", 1, true) then return "blocked" end
+	-- for a reach_only service nothing shows what a refusal looks like, so never claim one
+	if not service.reach_only and (r.code == 403 or r.redirect:find("available-regions", 1, true)) then return "blocked" end
 	if r.code == service.code and (not service.redirect or r.redirect:find(service.redirect, 1, true)) then
 		return service.reach_only and "reached" or "ok"
 	end
