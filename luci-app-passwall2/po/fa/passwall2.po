@@ -2740,6 +2740,3 @@ msgstr "سرویس‌های تحریمی"
 
 msgid "No answer"
 msgstr "بی‌پاسخ"
-
-msgid "Site reachable only"
-msgstr "فقط سایت باز است"

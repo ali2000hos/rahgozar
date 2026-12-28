@@ -132,8 +132,7 @@ local api = map.api
 				ok: ['green', '✓', ''],
 				blocked: ['red', '✗', '403'],
 				none: ['red', '✗', '<%:No answer%>'],
-				unclear: ['yellow', '?', ''],
-				reached: ['yellow', '~', '<%:Site reachable only%>']
+				unclear: ['yellow', '?', '']
 			};
 			card.removeAttribute('onclick');
 			s.textContent = '<%:Check...%>';
@@ -145,11 +144,10 @@ local api = map.api
 					s.textContent = '<%:Problem detected!%>';
 					return;
 				}
-				var counted = services.filter(function (v) { return !v.reach_only; });
-				var ok = counted.filter(function (v) { return v.state == 'ok'; });
-				s.className = ok.length == counted.length ? 'green' : ok.length ? 'yellow' : 'red';
+				var ok = services.filter(function (v) { return v.state == 'ok'; });
+				s.className = ok.length == services.length ? 'green' : ok.length ? 'yellow' : 'red';
 				// the server sends fixed names, a number and a checked address and country code
-				s.innerHTML = '<bdi dir="ltr">' + ok.length + '/' + counted.length + (data.loc ? ' · ' + data.loc : '') + '</bdi>' +
+				s.innerHTML = '<bdi dir="ltr">' + ok.length + '/' + services.length + (data.loc ? ' · ' + data.loc : '') + '</bdi>' +
 					(data.ip ? '<br /><bdi dir="ltr">' + data.ip + '</bdi>' : '') +
 					services.map(function (v) {
 						var m = marks[v.state];

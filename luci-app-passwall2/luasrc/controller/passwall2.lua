@@ -348,8 +348,6 @@ local head_services = {
 local get_services = {
 	{ name = "Claude", url = "https://api.anthropic.com/v1/models", code = 401 },
 	{ name = "Groq", url = "https://api.groq.com/openai/v1/models", code = 401 },
-	-- nothing tells a refused region apart here, so it only counts as reached
-	{ name = "Muse", url = "https://api.meta.ai/v1/models", code = 401, reach_only = true },
 }
 
 function service_status()
@@ -362,7 +360,7 @@ function service_status()
 	for _, list in ipairs({ get_services, head_services }) do
 		for _, t in ipairs(list) do
 			local r = results[t.url]
-			services[#services + 1] = { name = t.name, state = api.probe_state(t, r), code = r and r.code, reach_only = t.reach_only }
+			services[#services + 1] = { name = t.name, state = api.probe_state(t, r), code = r and r.code }
 		end
 	end
 	local body = fs.readfile(trace.body) or ""
